@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from core.config import settings
@@ -16,6 +17,15 @@ from core.logging import get_logger, setup_logging
 from ml.schema import FEATURE_VARIANTS
 
 logger = get_logger("run")
+
+
+def default_web_host() -> str:
+    """Bind locally by default; only containers need a wildcard bind."""
+
+    if os.environ.get("AI_IDS_IN_CONTAINER") == "1" or os.path.exists("/.dockerenv"):
+        # Container port publishing requires a wildcard bind.
+        return "0.0.0.0"  # nosec B104
+    return "127.0.0.1"
 
 
 def cmd_seed_db(args: argparse.Namespace) -> int:
@@ -471,11 +481,11 @@ def main() -> int:
 
     # Web API
     api_p = subparsers.add_parser("web-api", help="Run Flask REST API & SOC Dashboard")
-    # Operators may bind explicitly for container deployments.
+    # Defaults to loopback outside containers; operators may bind explicitly.
     api_p.add_argument(
         "--host",
-        default="0.0.0.0",  # nosec B104
-        help="Binding host address",
+        default=default_web_host(),
+        help="Binding host address (default: 127.0.0.1 outside containers)",
     )
     api_p.add_argument("--port", type=int, default=5000, help="Binding TCP port")
     api_p.set_defaults(func=cmd_web_api)

@@ -11,10 +11,40 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Deterministic values shipped in .env.example/core/config.py for local development
+# and CI. Production must never start with either of these.
+DEFAULT_APP_MASTER_KEK = (
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+)
+DEFAULT_AUDIT_HMAC_KEY = (
+    "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+)
+
+_KEY_GENERATION_HINT = (
+    'Generate each with: python -c "import secrets; print(secrets.token_hex(32))"'
+)
+_WEAK_SECRET_BLOCK_SIZES = (1, 2, 4, 8, 16)
+
+
+def _is_weak_secret(value: str) -> bool:
+    """Reject empty, malformed, or trivially repetitive 32-byte hex secrets."""
+
+    normalized = value.strip().lower()
+    if len(normalized) != 64:
+        return True
+    try:
+        bytes.fromhex(normalized)
+    except ValueError:
+        return True
+    return any(
+        normalized == normalized[:size] * (64 // size)
+        for size in _WEAK_SECRET_BLOCK_SIZES
+    )
 
 
 class Settings(BaseSettings):
@@ -32,7 +62,7 @@ class Settings(BaseSettings):
 
     # Cryptography & Master Keys (Envelope Encryption)
     APP_MASTER_KEK: str = Field(
-        default="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        default=DEFAULT_APP_MASTER_KEK,
         description="32-byte hexadecimal Key Encryption Key for AES-256-GCM envelope encryption",
     )
     APP_KEK_VERSION: str = "v1"
@@ -40,7 +70,7 @@ class Settings(BaseSettings):
     # '{"v1":"<64 hex>","v2":"<64 hex>"}'. Secrets are never logged.
     APP_KEK_REGISTRY: str = "{}"
     AUDIT_HMAC_SECRET: str = Field(
-        default="fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+        default=DEFAULT_AUDIT_HMAC_KEY,
         description="Secret key used for HMAC-SHA256 audit ledger hash chaining",
     )
 
@@ -196,9 +226,13 @@ class Settings(BaseSettings):
 
     @field_validator("APP_MASTER_KEK")
     @classmethod
-    def validate_kek(cls, v: str) -> str:
+    def validate_kek(cls, v: str, info: ValidationInfo) -> str:
         """Validate KEK is valid 32-byte hex string (64 characters)."""
         clean_v = v.strip()
+        if info.data.get("APP_ENV") == "production" and not clean_v:
+            raise ValueError(
+                f"APP_MASTER_KEK must not be empty in production. {_KEY_GENERATION_HINT}"
+            )
         if len(clean_v) != 64:
             raise ValueError(
                 "APP_MASTER_KEK must be exactly 64 hex characters (32 bytes)"
@@ -208,6 +242,34 @@ class Settings(BaseSettings):
         except ValueError as exc:
             raise ValueError("APP_MASTER_KEK must be valid hexadecimal") from exc
         return clean_v
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> Settings:
+        """Refuse to start in production with default, empty, or weak secrets."""
+
+        if self.APP_ENV != "production":
+            return self
+
+        errors: list[str] = []
+        for name, value, committed_default in (
+            ("APP_MASTER_KEK", self.APP_MASTER_KEK, DEFAULT_APP_MASTER_KEK),
+            ("AUDIT_HMAC_SECRET", self.AUDIT_HMAC_SECRET, DEFAULT_AUDIT_HMAC_KEY),
+        ):
+            if not value.strip():
+                errors.append(f"{name} must not be empty in production")
+            elif value.strip().lower() == committed_default.lower():
+                errors.append(f"{name} is the committed default value in production")
+            elif _is_weak_secret(value):
+                if len(value.strip()) != 64:
+                    errors.append(
+                        f"{name} must be exactly 64 hex characters (32 bytes) in production"
+                    )
+                else:
+                    errors.append(f"{name} is too weak for production")
+
+        if errors:
+            raise ValueError(f"{'; '.join(errors)}. {_KEY_GENERATION_HINT}")
+        return self
 
     @model_validator(mode="after")
     def reconcile_capture_mode(self) -> Settings:

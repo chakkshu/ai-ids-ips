@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 
 import pytest
 
@@ -632,7 +633,12 @@ class TestHeadersCookiesAndUi:
 
     def test_limiter_storage_selection(self, app):
         assert app.config["RATELIMIT_STORAGE_URI"] == "memory://"
-        production = Settings(APP_ENV="production", RATELIMIT_STORAGE_URI=None)
+        production = Settings(
+            APP_ENV="production",
+            APP_MASTER_KEK=secrets.token_hex(32),
+            AUDIT_HMAC_SECRET=secrets.token_hex(32),
+            RATELIMIT_STORAGE_URI=None,
+        )
         assert production.get_rate_limit_storage_uri().startswith("redis://")
         override = Settings(RATELIMIT_STORAGE_URI="redis://cache:6379/9")
         assert override.get_rate_limit_storage_uri() == "redis://cache:6379/9"
