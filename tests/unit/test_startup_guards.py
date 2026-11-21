@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import secrets
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -17,7 +19,7 @@ from core.config import (
     DEFAULT_AUDIT_HMAC_KEY,
     Settings,
 )
-from run import default_web_host
+from run import cmd_web_api, default_web_host
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -131,3 +133,24 @@ class TestWebApiBindDefault:
         monkeypatch.setenv("AI_IDS_IN_CONTAINER", "1")
         monkeypatch.setattr(os.path, "exists", lambda _path: False)
         assert default_web_host() == "0.0.0.0"
+
+
+class TestWebApiStartupMigration:
+    def test_migrations_run_before_app_creation(self, monkeypatch) -> None:
+        calls: list[str] = []
+
+        def _upgrade() -> None:
+            calls.append("upgrade")
+
+        def _create_app():
+            calls.append("create_app")
+            return object(), SimpleNamespace(
+                run=lambda _app, **_kwargs: calls.append("run")
+            )
+
+        monkeypatch.setattr("run.upgrade_database", _upgrade)
+        monkeypatch.setattr("services.web_api.create_app", _create_app)
+
+        args = argparse.Namespace(host="127.0.0.1", port=5000)
+        assert cmd_web_api(args) == 0
+        assert calls == ["upgrade", "create_app", "run"]

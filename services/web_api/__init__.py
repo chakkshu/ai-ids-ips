@@ -309,7 +309,13 @@ def create_app(
 
     @app.errorhandler(500)
     def handle_500(error):
-        logger.exception("Unhandled server error")
+        logger.exception(
+            "Unhandled server error on %s %s (endpoint=%s, correlation_id=%s)",
+            request.method,
+            request.path,
+            request.endpoint,
+            getattr(g, "correlation_id", None),
+        )
         if _wants_json():
             return jsonify({"error": "internal_error", "status": 500}), 500
         return render_template("errors/500.html"), 500

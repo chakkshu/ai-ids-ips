@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from core.config import settings
 from core.logging import get_logger, setup_logging
@@ -141,9 +142,32 @@ def cmd_verify_audit_chain(args: argparse.Namespace) -> int:
         return 1
 
 
+def upgrade_database() -> None:
+    """Apply pending Alembic migrations before starting a service.
+
+    The Web UI reads Phase 6 tables (``policy_configs``, ``ip_profiles``, and
+    friends). Starting against an older schema made those pages fail with a
+    database error even though their routes, templates, and permissions were
+    correct. Migration failures are logged and re-raised so the service does
+    not start with an unsupported schema.
+    """
+    from alembic import command
+    from alembic.config import Config
+
+    alembic_ini = Path(__file__).resolve().parent / "alembic.ini"
+    config = Config(str(alembic_ini))
+    logger.info("Applying database migrations to head")
+    try:
+        command.upgrade(config, "head")
+    except Exception:
+        logger.exception("Database migration failed; refusing to start the service")
+        raise
+
+
 def cmd_web_api(args: argparse.Namespace) -> int:
     """Launch the Web API & SOC Dashboard."""
     logger.info(f"Starting Web API server on {args.host}:{args.port}...")
+    upgrade_database()
     # Placeholder for Phase 2/7 full Flask web application factory
     from services.web_api import create_app
 
