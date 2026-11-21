@@ -29,23 +29,35 @@
                     <span class="nav-icon" aria-hidden="true">📊</span> Dashboard
                 </a>
                 {% endif %}
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                {% if can(Permission.DASHBOARD_VIEW) %}
+                <a href="{{ url_for('pages.live_traffic') }}" class="nav-link {% if request.endpoint == 'pages.live_traffic' %}active{% endif %}"{% if request.endpoint == 'pages.live_traffic' %} aria-current="page"{% endif %}>
                     <span class="nav-icon" aria-hidden="true">📡</span> Live Traffic
-                </span>
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                </a>
+                <a href="{{ url_for('pages.detections_page') }}" class="nav-link {% if request.endpoint in ('pages.detections_page', 'pages.detection_detail') %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">🎯</span> Detections
-                </span>
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                </a>
+                <a href="{{ url_for('pages.attack_history') }}" class="nav-link {% if request.endpoint == 'pages.attack_history' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">📈</span> Attack History
+                </a>
+                {% endif %}
+                {% if can(Permission.ALERT_VIEW) %}
+                <a href="{{ url_for('pages.alerts') }}" class="nav-link {% if request.endpoint == 'pages.alerts' %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">🚨</span> Alerts Workflow
-                </span>
+                </a>
+                {% endif %}
 
                 <div class="nav-section-title">Automated Prevention</div>
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                {% if can(Permission.PREVENTION_VIEW) %}
+                <a href="{{ url_for('pages.blocked_ips') }}" class="nav-link {% if request.endpoint in ('pages.blocked_ips', 'pages.whitelist') %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">⛔</span> Blocked IPs &amp; Whitelist
-                </span>
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                </a>
+                <a href="{{ url_for('pages.approvals') }}" class="nav-link {% if request.endpoint == 'pages.approvals' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">⏳</span> Pending Approvals
+                </a>
+                <a href="{{ url_for('pages.policy') }}" class="nav-link {% if request.endpoint == 'pages.policy' %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">⚙️</span> Prevention Policy
-                </span>
+                </a>
+                {% endif %}
 
                 <div class="nav-section-title">Intelligence &amp; System</div>
                 {% if can(Permission.AUDIT_VIEW) %}
@@ -53,14 +65,35 @@
                     <span class="nav-icon" aria-hidden="true">🔒</span> Tamper-Evident Audit
                 </a>
                 {% endif %}
-                <span class="nav-link nav-link-disabled" aria-disabled="true" title="Available in a later phase">
+                {% if can(Permission.THREAT_INTEL_VIEW) %}
+                <a href="{{ url_for('pages.threat_intel') }}" class="nav-link {% if request.endpoint in ('pages.threat_intel', 'pages.threat_intel_detail') %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">🔎</span> Threat Intelligence
+                </a>
+                {% endif %}
+                {% if can(Permission.DASHBOARD_VIEW) %}
+                <a href="{{ url_for('pages.models') }}" class="nav-link {% if request.endpoint in ('pages.models', 'pages.model_detail') %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">🧠</span> ML Models &amp; Drift
-                </span>
+                </a>
+                <a href="{{ url_for('pages.system_health') }}" class="nav-link {% if request.endpoint == 'pages.system_health' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">💚</span> System Health
+                </a>
+                <a href="{{ url_for('pages.reports') }}" class="nav-link {% if request.endpoint == 'pages.reports' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">📄</span> Reports
+                </a>
+                {% endif %}
+                {% if can(Permission.USERS_MANAGE) %}
+                <a href="{{ url_for('pages.processes') }}" class="nav-link {% if request.endpoint == 'pages.processes' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">🖥️</span> Process Monitor
+                </a>
+                {% endif %}
 
                 {% if can(Permission.USERS_MANAGE) %}
                 <div class="nav-section-title">Administration</div>
                 <a href="{{ url_for('users.index') }}" class="nav-link {% if request.endpoint == 'users.index' %}active{% endif %}"{% if request.endpoint == 'users.index' %} aria-current="page"{% endif %}>
                     <span class="nav-icon" aria-hidden="true">👥</span> User Management
+                </a>
+                <a href="{{ url_for('pages.settings_page') }}" class="nav-link {% if request.endpoint == 'pages.settings_page' %}active{% endif %}">
+                    <span class="nav-icon" aria-hidden="true">🛠️</span> Settings
                 </a>
                 {% endif %}
                 {% if can(Permission.SELF_MANAGE) %}
@@ -91,10 +124,10 @@
                     <div class="header-status-pills">
                         <div class="status-tag">
                             <span class="pulse-indicator" aria-hidden="true"></span>
-                            <span>Mode: <strong>DRY-RUN</strong></span>
+                            <span>Mode: <strong>{{ firewall_mode|upper }}</strong></span>
                         </div>
                         <div class="status-tag">
-                            <span>Simulator: <strong>READY</strong></span>
+                            <span>Capture: <strong>{{ 'SIMULATION' if simulation_mode else 'LIVE' }}</strong></span>
                         </div>
                         <div class="status-tag status-tag-muted">
                             <span id="utc-clock">--</span>

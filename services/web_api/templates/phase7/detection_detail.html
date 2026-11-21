@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Detection #{{ detection.id }} - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Detection #{{ detection.id }}</h1>
+        <p class="page-subtitle">Model decision, flow context, and contributing features</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.detections_page') }}" class="btn btn-secondary btn-sm">Back to detections</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="chart-grid">
+    <div class="soc-card section-card">
+        <h2 class="card-title">Classification</h2>
+        <table class="phase7-table">
+            <tbody>
+                <tr><th scope="row">Prediction</th><td class="strong">{{ detection.predicted_label }}</td></tr>
+                <tr><th scope="row">Confidence</th><td class="mono-cell">{{ "%.4f"|format(detection.confidence_score) }}</td></tr>
+                <tr><th scope="row">Malicious</th><td>{{ 'Yes' if detection.is_malicious else 'No' }}</td></tr>
+                <tr><th scope="row">Anomaly</th><td>{{ 'Yes' if detection.is_anomaly else 'No' }} ({{ "%.3f"|format(detection.anomaly_score) }})</td></tr>
+                <tr><th scope="row">Model version</th><td class="mono-cell">{{ detection.model_version }}</td></tr>
+                <tr><th scope="row">Inference latency</th><td class="mono-cell">{{ "%.2f"|format(detection.inference_latency_ms) }} ms</td></tr>
+                <tr><th scope="row">Timestamp</th><td class="mono-cell">{{ detection.timestamp.isoformat() }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="soc-card section-card">
+        <h2 class="card-title">Flow context</h2>
+        <table class="phase7-table">
+            <tbody>
+                <tr><th scope="row">Source</th><td class="mono-strong">{{ flow.src_ip }}:{{ flow.src_port }}</td></tr>
+                <tr><th scope="row">Destination</th><td class="mono-cell">{{ flow.dst_ip }}:{{ flow.dst_port }}</td></tr>
+                <tr><th scope="row">Protocol</th><td>{{ flow.protocol }}</td></tr>
+                <tr><th scope="row">Duration</th><td class="mono-cell">{{ "%.3f"|format(flow.duration) }} s</td></tr>
+                <tr><th scope="row">Packets (fwd/bwd)</th><td class="mono-cell">{{ flow.total_fwd_packets }} / {{ flow.total_bwd_packets }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Contributing features</h2>
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead><tr><th scope="col">Feature</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+                {% if features is mapping %}
+                    {% for name, value in features.items() %}
+                    <tr><td class="mono-cell">{{ name }}</td><td class="mono-cell">{{ value }}</td></tr>
+                    {% endfor %}
+                {% elif features is sequence %}
+                    {% for item in features %}
+                    <tr><td class="mono-cell">{{ item[0] if item is sequence else 'feature' }}</td><td class="mono-cell">{{ item[1] if item is sequence else item }}</td></tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="2" class="empty-cell">No attribution recorded for this detection.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted">Raw encrypted payload fields are intentionally not displayed.</p>
+</div>
+{% endblock %}

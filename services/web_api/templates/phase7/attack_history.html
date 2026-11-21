@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Attack History - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Attack History</h1>
+        <p class="page-subtitle">Aggregated attack categories and daily detection trend</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.detections_page') }}" class="btn btn-secondary btn-sm">All detections</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="chart-grid">
+    <div class="soc-card section-card">
+        <h2 class="card-title">Attacks by category</h2>
+        <div class="soc-table-wrapper">
+            <table class="phase7-table">
+                <thead><tr><th scope="col">Category</th><th scope="col">Detections</th></tr></thead>
+                <tbody>
+                    {% for row in categories %}
+                    <tr><td class="strong">{{ row.label }}</td><td>{{ row.count }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="2" class="empty-cell">No attacks in range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="soc-card section-card">
+        <h2 class="card-title">Daily trend</h2>
+        <div class="soc-table-wrapper">
+            <table class="phase7-table">
+                <thead><tr><th scope="col">Day</th><th scope="col">Malicious</th><th scope="col">Normal</th></tr></thead>
+                <tbody>
+                    {% for row in trend %}
+                    <tr><td class="mono-cell">{{ row.bucket }}</td><td>{{ row.malicious }}</td><td>{{ row.normal }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="3" class="empty-cell">No trend data in range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -2,6 +2,10 @@
 
 {% block title %}SOC Defensive Dashboard - AI-IDS/IPS{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -9,63 +13,102 @@
         <p class="page-subtitle">Real-time network traffic analysis, ML inference, and automated containment</p>
     </div>
     <div class="page-header-actions">
-        <span class="badge badge-benign badge-lg">Sensor Status: Healthy</span>
-        <span class="badge badge-low badge-lg">Engine Latency: 2.4ms</span>
+        <a href="{{ url_for('pages.system_health') }}" class="btn btn-secondary btn-sm">System Health</a>
+        <a href="{{ url_for('pages.reports') }}" class="btn btn-secondary btn-sm">Reports</a>
     </div>
 </div>
 
+{% include "phase7/_banners.html" %}
+
+<div
+    id="dashboard-chart-data"
+    data-chart-data='{{ chart_data|tojson }}'
+    hidden
+></div>
+
 <div class="kpi-grid">
     <div class="soc-card kpi-card">
-        <div class="kpi-label">
-            <span>Aggregated Flows</span>
-            <span aria-hidden="true">📡</span>
-        </div>
+        <div class="kpi-label"><span>Flows Analyzed</span><span aria-hidden="true">📡</span></div>
         <div class="kpi-value" id="kpi-total-flows">{{ stats.total_flows | default(0) }}</div>
-        <div class="kpi-trend positive">
-            <span>&bull; Bidirectional 5-tuple monitoring</span>
-        </div>
+        <div class="kpi-trend positive"><span>&bull; Bidirectional 5-tuple monitoring</span></div>
     </div>
 
     <div class="soc-card kpi-card">
-        <div class="kpi-label">
-            <span>Malicious Detections</span>
-            <span aria-hidden="true">🎯</span>
-        </div>
+        <div class="kpi-label"><span>Attacks Detected</span><span aria-hidden="true">🎯</span></div>
         <div class="kpi-value kpi-critical" id="kpi-malicious-count">{{ stats.malicious_detections | default(0) }}</div>
-        <div class="kpi-trend negative">
-            <span>&bull; Random Forest classifications</span>
-        </div>
+        <div class="kpi-trend negative"><span>&bull; Malicious classifications</span></div>
     </div>
 
     <div class="soc-card kpi-card">
-        <div class="kpi-label">
-            <span>Active Incidents</span>
-            <span aria-hidden="true">🚨</span>
-        </div>
+        <div class="kpi-label"><span>Open Alerts</span><span aria-hidden="true">🚨</span></div>
         <div class="kpi-value kpi-warning" id="kpi-active-alerts">{{ stats.active_alerts | default(0) }}</div>
-        <div class="kpi-trend neutral">
-            <span>&bull; Triaged / acknowledged</span>
-        </div>
+        <div class="kpi-trend neutral"><span>&bull; Unresolved / not false positive</span></div>
     </div>
 
     <div class="soc-card kpi-card">
-        <div class="kpi-label">
-            <span>Contained / Blocked IPs</span>
-            <span aria-hidden="true">⛔</span>
-        </div>
+        <div class="kpi-label"><span>Blocked IPs</span><span aria-hidden="true">⛔</span></div>
         <div class="kpi-value kpi-purple" id="kpi-blocked-ips">{{ stats.blocked_ips | default(0) }}</div>
-        <div class="kpi-trend neutral">
-            <span>&bull; Dry-run firewall emulation</span>
+        <div class="kpi-trend neutral"><span>&bull; {{ firewall_mode|upper }} firewall mode</span></div>
+    </div>
+</div>
+
+<div class="chart-grid">
+    <div class="soc-card chart-card">
+        <h2 class="card-title">Normal vs Malicious</h2>
+        <canvas id="chart-normal-malicious" class="chart-canvas" aria-label="Normal versus malicious classification counts" role="img"></canvas>
+    </div>
+    <div class="soc-card chart-card">
+        <h2 class="card-title">Attack Categories</h2>
+        <canvas id="chart-categories" class="chart-canvas" aria-label="Detections by attack category" role="img"></canvas>
+    </div>
+    <div class="soc-card chart-card">
+        <h2 class="card-title">Detection Trend</h2>
+        <canvas id="chart-trend" class="chart-canvas" aria-label="Daily detection trend" role="img"></canvas>
+    </div>
+    <div class="soc-card chart-card">
+        <h2 class="card-title">Protocol Distribution</h2>
+        <canvas id="chart-protocols" class="chart-canvas" aria-label="Traffic by protocol" role="img"></canvas>
+    </div>
+</div>
+
+<div class="chart-grid">
+    <div class="soc-card section-card">
+        <h2 class="card-title">Top Attacker IPs</h2>
+        <div class="soc-table-wrapper">
+            <table class="phase7-table">
+                <thead><tr><th scope="col">Source IP</th><th scope="col">Detections</th></tr></thead>
+                <tbody>
+                    {% for row in chart_data.top_attackers %}
+                    <tr><td class="mono-cell">{{ row.ip_address }}</td><td>{{ row.count }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="2" class="empty-cell">No attacker data in range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="soc-card section-card">
+        <h2 class="card-title">Top Targeted Ports</h2>
+        <div class="soc-table-wrapper">
+            <table class="phase7-table">
+                <thead><tr><th scope="col">Port</th><th scope="col">Detections</th></tr></thead>
+                <tbody>
+                    {% for row in chart_data.top_ports %}
+                    <tr><td class="mono-cell">{{ row.port }}</td><td>{{ row.count }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="2" class="empty-cell">No port data in range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
 
 <div class="soc-card section-card">
     <div class="section-title-row">
-        <h2 class="card-title">Recent Security Alerts &amp; Detections</h2>
-        <span class="text-muted">Auto-refreshed via WebSocket</span>
+        <h2 class="card-title">Recent Security Alerts</h2>
+        <a href="{{ url_for('pages.alerts') }}" class="badge badge-link">Open alert workflow</a>
     </div>
-
     <div class="soc-table-wrapper">
         <table class="soc-table">
             <thead>
@@ -80,27 +123,27 @@
                 </tr>
             </thead>
             <tbody>
-                {% if recent_alerts %}
-                    {% for alert in recent_alerts %}
-                    <tr>
-                        <td class="mono-cell">{{ alert.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-                        <td class="mono-strong">{{ alert.src_ip }}</td>
-                        <td>{{ alert.dst_port }}</td>
-                        <td class="strong">{{ alert.attack_type }}</td>
-                        <td class="mono-cell">{{ "%.2f"|format(alert.detection.confidence_score if alert.detection else 0.95) }}</td>
-                        <td><span class="badge badge-{{ alert.severity.value }}">{{ alert.severity.value }}</span></td>
-                        <td><span class="status-pill">{{ alert.status.value }}</span></td>
-                    </tr>
-                    {% endfor %}
+                {% for alert in recent_alerts %}
+                <tr>
+                    <td class="mono-cell">{{ alert.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td class="mono-strong">{{ alert.src_ip }}</td>
+                    <td>{{ alert.dst_port }}</td>
+                    <td class="strong">{{ alert.attack_type }}</td>
+                    <td class="mono-cell">{{ "%.2f"|format(alert.detection.confidence_score if alert.detection else 0.95) }}</td>
+                    <td><span class="badge badge-{{ alert.severity.value }}">{{ alert.severity.value }}</span></td>
+                    <td><span class="status-pill">{{ alert.status.value }}</span></td>
+                </tr>
                 {% else %}
-                    <tr>
-                        <td colspan="7" class="empty-cell">
-                            No active security alerts recorded. Ingestion stream normal.
-                        </td>
-                    </tr>
-                {% endif %}
+                <tr><td colspan="7" class="empty-cell">No active security alerts recorded. Ingestion stream normal.</td></tr>
+                {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" nonce="{{ csp_nonce }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}" nonce="{{ csp_nonce }}" defer></script>
+<script src="{{ url_for('static', filename='js/phase7/dashboard.js') }}" nonce="{{ csp_nonce }}" defer></script>
 {% endblock %}

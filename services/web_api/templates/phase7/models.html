@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Model Registry - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Model Registry</h1>
+        <p class="page-subtitle">Registered versions, activation state, and governed lifecycle actions</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <p class="text-muted">Active version: <strong class="mono">{{ active_version or 'none' }}</strong></p>
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Active</th><th scope="col">Algorithm</th><th scope="col">Activated (UTC)</th><th scope="col">Detail</th></tr>
+            </thead>
+            <tbody>
+                {% for artifact in artifacts %}
+                <tr>
+                    <td class="mono-strong">{{ artifact.version }}</td>
+                    <td><span class="status-pill">{{ artifact.status }}</span></td>
+                    <td>{% if artifact.is_active %}<span class="badge badge-benign">active</span>{% else %}no{% endif %}</td>
+                    <td>{{ artifact.algorithm }}</td>
+                    <td class="mono-cell">{{ artifact.activated_at.isoformat() if artifact.activated_at else '-' }}</td>
+                    <td><a href="{{ url_for('pages.model_detail', version=artifact.version) }}">View</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-cell">No model versions registered.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not can(Permission.MODELS_MANAGE) %}
+    <p class="text-muted">Promotion and rollback are Admin-only actions.</p>
+    {% endif %}
+</div>
+{% endblock %}

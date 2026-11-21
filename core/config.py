@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     REDIS_DB: int = 0
     REDIS_URL: str | None = None
 
+    # Restricted Prometheus scrape endpoint. When unset, an authenticated Admin
+    # session from an internal network address is required.
+    METRICS_TOKEN: str | None = None
+
     # Redis Stream Contract (Phase 5)
     # ``raw-flows`` is the sensor -> detection-engine ingress. The detection
     # and prevention streams are publish-only in this phase; no firewall

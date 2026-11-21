@@ -1,7 +1,8 @@
 """SOC Operations Dashboard Blueprint.
 
-Renders real-time overview metrics, sensor statuses, and recent detection feeds.
-Access is governed by the explicit permission matrix (``dashboard:view``).
+Renders real-time overview metrics, sensor statuses, recent detection feeds,
+and bounded SQL-aggregated chart data. Access is governed by the explicit
+permission matrix (``dashboard:view``).
 """
 
 from __future__ import annotations
@@ -10,11 +11,17 @@ from flask import Blueprint, redirect, render_template, url_for
 
 from core.db import get_db_session
 from core.models.alert import Alert
-from core.models.detection import Detection
-from core.models.network import NetworkFlow
-from core.models.prevention import BlockedIP, BlockStatus
 from core.rbac import Permission
+from core.schemas_stats import StatsQuery
 from core.security import permission_required
+from services.analytics import (
+    attack_categories,
+    kpis,
+    protocols,
+    top_attackers,
+    top_ports,
+    trend,
+)
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -29,31 +36,33 @@ def root():
 @permission_required(Permission.DASHBOARD_VIEW)
 def index():
     """Render the central SOC operations dashboard."""
+    query = StatsQuery()
     with get_db_session() as db_session:
-        total_flows = db_session.query(NetworkFlow).count()
-        malicious_count = (
-            db_session.query(Detection).filter_by(is_malicious=True).count()
-        )
-        active_alerts = (
-            db_session.query(Alert).filter(Alert.status != "resolved").count()
-        )
-        blocked_ips_count = (
-            db_session.query(BlockedIP).filter_by(status=BlockStatus.ACTIVE).count()
-        )
+        summary = kpis(db_session, query)
+        stats = {
+            "total_flows": summary["flows_analyzed"],
+            "malicious_detections": summary["attacks_detected"],
+            "active_alerts": summary["open_alerts"],
+            "blocked_ips": summary["blocked_ips"],
+        }
 
         recent_alerts = (
             db_session.query(Alert).order_by(Alert.created_at.desc()).limit(10).all()
         )
 
-        stats = {
-            "total_flows": total_flows,
-            "malicious_detections": malicious_count,
-            "active_alerts": active_alerts,
-            "blocked_ips": blocked_ips_count,
+        chart_data = {
+            "normal": summary["normal_classifications"],
+            "malicious": summary["malicious_classifications"],
+            "categories": attack_categories(db_session, query),
+            "trend": trend(db_session, query),
+            "top_attackers": top_attackers(db_session, query),
+            "top_ports": top_ports(db_session, query),
+            "protocols": protocols(db_session, query),
         }
 
         return render_template(
             "dashboard/index.html",
             stats=stats,
             recent_alerts=recent_alerts,
+            chart_data=chart_data,
         )

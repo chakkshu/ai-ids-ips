@@ -8,6 +8,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from core import live_events
+from core import metrics as runtime_metrics
 from core.config import settings
 from core.events import PreventionCandidateEvent
 from core.logging import get_logger
@@ -110,17 +112,40 @@ class PreventionEngine:
             )
             decision_row.block_id = int(block.id)
             self.db.flush()
+            mode = "dry_run" if bool(block.is_dry_run) else "active"
+            runtime_metrics.record_block(mode)
+            live_events.publish(
+                "block:created",
+                {
+                    "id": int(block.id),
+                    "ip_address": block.ip_address,
+                    "status": block.status.value,
+                    "mode": mode,
+                },
+            )
 
         detection = None
         if candidate_row.detection_id is not None:
             detection = self.db.get(Detection, int(candidate_row.detection_id))
         if decision.action != DecisionAction.NO_ACTION and detection is not None:
-            create_alert_from_decision(
+            alert = create_alert_from_decision(
                 self.db,
                 decision_row,
                 detection=detection,
                 severity=decision.severity,
             )
+            if alert is not None:
+                runtime_metrics.record_alert(alert.severity.value)
+                live_events.publish(
+                    "new_alert",
+                    {
+                        "id": int(alert.id),
+                        "label": alert.title,
+                        "severity": alert.severity.value,
+                        "status": alert.status.value,
+                        "ip_address": alert.src_ip,
+                    },
+                )
         update_profile(
             self.db,
             event.src_ip,

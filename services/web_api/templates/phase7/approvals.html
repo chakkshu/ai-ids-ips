@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Pending Approvals - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Pending Approvals</h1>
+        <p class="page-subtitle">Blocks held for human review while approval mode is active</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr><th scope="col">ID</th><th scope="col">IP address</th><th scope="col">Reason</th><th scope="col">Requested (UTC)</th><th scope="col">Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for item in approvals %}
+                <tr>
+                    <td class="mono-cell">{{ item.id }}</td>
+                    <td class="mono-strong">{{ item.ip_address }}</td>
+                    <td>{{ item.reason }}</td>
+                    <td class="mono-cell">{{ item.blocked_at.isoformat() }}</td>
+                    <td>
+                        {% if can(Permission.PREVENTION_MANAGE) %}
+                        <div class="phase7-toolbar">
+                            <button type="button" class="btn btn-primary btn-sm" data-approval-action="approve" data-block-id="{{ item.id }}">Approve</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-approval-action="reject" data-block-id="{{ item.id }}">Reject</button>
+                        </div>
+                        {% else %}<span class="text-muted">Read-only</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty-cell">No approvals pending.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

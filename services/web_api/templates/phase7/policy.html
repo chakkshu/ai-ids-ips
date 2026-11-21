@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Prevention Policy - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Prevention Policy</h1>
+        <p class="page-subtitle">Active decision thresholds, containment timing, and safety switches</p>
+    </div>
+    <div class="page-header-actions">
+        {% if can(Permission.USERS_MANAGE) %}
+        <a href="{{ url_for('pages.settings_page') }}" class="btn btn-secondary btn-sm">Safety settings</a>
+        {% endif %}
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+                {% for key, value in policy.items() %}
+                <tr><td class="mono-cell">{{ key }}</td><td class="mono-cell">{{ value }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted">Policy edits require the Admin role and are performed through the audited settings API.</p>
+</div>
+{% endblock %}

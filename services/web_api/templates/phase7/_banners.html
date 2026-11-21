@@ -1,0 +1,14 @@
+{% if simulation_mode %}
+<div class="mode-banner mode-banner-simulation" role="status">
+    Simulation Mode is ON — replay traffic is synthetic. No real packets are captured.
+</div>
+{% else %}
+<div class="mode-banner mode-banner-live" role="status">
+    Live Capture Mode is ON — traffic may be observed from the configured sensor.
+</div>
+{% endif %}
+
+<div class="mode-banner {% if real_enforcement %}mode-banner-real{% else %}mode-banner-simulation{% endif %}" role="status">
+    Firewall mode: <strong>{{ firewall_mode|upper }}</strong> —
+    {% if real_enforcement %}REAL enforcement is enabled.{% else %}Dry-run is active; no firewall rule is applied.{% endif %}
+</div>

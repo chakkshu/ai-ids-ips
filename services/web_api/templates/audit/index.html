@@ -8,16 +8,19 @@
         <h1 class="page-title">Tamper-Evident Audit Ledger</h1>
         <p class="page-subtitle">HMAC-SHA256 cryptographically chained immutable forensic trail</p>
     </div>
-    {% if can(Permission.AUDIT_VERIFY) %}
     <div>
+        {% if can(Permission.AUDIT_VERIFY) %}
         <form method="POST" action="{{ url_for('audit.verify') }}" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary btn-sm">
                 <span aria-hidden="true">🔐</span> Verify Ledger Integrity
             </button>
         </form>
+        {% endif %}
+        {% if can(Permission.USERS_MANAGE) %}
+        <a href="{{ url_for('audit.export') }}" class="btn btn-secondary btn-sm">Export CSV (Admin)</a>
+        {% endif %}
     </div>
-    {% endif %}
 </div>
 
 <div class="soc-card">

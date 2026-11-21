@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Live Traffic - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Live Traffic</h1>
+        <p class="page-subtitle">Streaming detections with a bounded in-browser buffer</p>
+    </div>
+</div>
+
+{% include "phase7/_banners.html" %}
+
+<div
+    id="live-config"
+    data-simulation="{{ 'true' if simulation_mode else 'false' }}"
+    data-row-cap="100"
+    hidden
+></div>
+
+<div class="soc-card section-card">
+    <div class="phase7-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" id="live-toggle" data-live-toggle>Pause stream</button>
+        <span class="live-state">Connection: <strong id="live-connection">connecting</strong></span>
+        <span class="live-state">Buffered rows: <strong id="live-row-count">0</strong> / 100</span>
+        <span class="live-state">Dropped while paused: <strong id="live-dropped">0</strong></span>
+    </div>
+    <p class="text-muted">Sensor / queue status: <span id="live-status" class="mono">waiting for updates</span></p>
+
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr>
+                    <th scope="col">Timestamp (UTC)</th>
+                    <th scope="col">Source IP</th>
+                    <th scope="col">Destination</th>
+                    <th scope="col">Protocol</th>
+                    <th scope="col">Prediction</th>
+                    <th scope="col">Confidence</th>
+                    {% if simulation_mode %}<th scope="col">Ground truth</th><th scope="col">Result</th>{% endif %}
+                    <th scope="col">Model</th>
+                </tr>
+            </thead>
+            <tbody id="live-rows">
+                {% for row in rows %}
+                <tr>
+                    <td class="mono-cell">{{ row.timestamp }}</td>
+                    <td class="mono-strong">{{ row.src_ip }}</td>
+                    <td class="mono-cell">{{ row.dst_ip }}:{{ row.dst_port }}</td>
+                    <td>{{ row.protocol }}</td>
+                    <td class="strong">{{ row.predicted_label }}</td>
+                    <td class="mono-cell">{{ "%.2f"|format(row.confidence_score) }}</td>
+                    {% if simulation_mode %}
+                    <td class="mono-cell">{{ row.ground_truth or 'n/a' }}</td>
+                    <td><span class="badge badge-medium">replay</span></td>
+                    {% endif %}
+                    <td class="mono-cell">{{ row.model_version }}</td>
+                </tr>
+                {% else %}
+                <tr id="live-empty"><td colspan="9" class="empty-cell">No detections yet. Live updates will appear here.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}" nonce="{{ csp_nonce }}" defer></script>
+<script src="{{ url_for('static', filename='js/phase7/live.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

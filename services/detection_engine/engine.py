@@ -17,6 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from core import live_events
+from core import metrics as runtime_metrics
 from core.config import settings
 from core.events import (
     SIMULATION_TAG,
@@ -38,6 +40,36 @@ from ml.registry.paths import registry_root, version_directory
 logger = get_logger(__name__)
 
 SessionFactory = Callable[[], Any]
+
+
+def _emit_live_detection(
+    event: RawFlowEvent,
+    prediction: Any,
+    latency_ms: float,
+    queue_lag_ms: float,
+    detection_id: int | None,
+    version: str,
+) -> None:
+    """Publish a safe detection update and update process-local metrics."""
+
+    runtime_metrics.record_flow()
+    runtime_metrics.record_detection(str(prediction.predicted_class), latency_ms)
+    live_events.publish(
+        "new_detection",
+        {
+            "id": detection_id,
+            "timestamp": utc_now().isoformat(),
+            "label": prediction.predicted_class,
+            "confidence": round(float(prediction.confidence), 4),
+            "ground_truth": event.source_label,
+            "src_ip": event.src_ip,
+            "dst_ip": event.dst_ip,
+            "port": event.dst_port,
+            "protocol": event.protocol,
+            "model_version": version,
+            "mode": "simulation" if event.source == "simulation" else "live",
+        },
+    )
 
 
 def _aware_timestamp(value: datetime) -> datetime:
@@ -313,6 +345,14 @@ class DetectionEngine:
                             self._publish(
                                 detection_event, self.detections_stream, "detection"
                             )
+                            _emit_live_detection(
+                                event,
+                                prediction,
+                                batch_latency_ms,
+                                queue_lag_ms,
+                                detection_id,
+                                bundle.version,
+                            )
                             candidate_published = False
                             rare_blocked = False
                             if self._qualifies_for_candidate(
@@ -422,6 +462,9 @@ class DetectionEngine:
             detection_id=detection_id,
         )
         self._publish(detection_event, self.detections_stream, "detection")
+        _emit_live_detection(
+            event, prediction, latency_ms, queue_lag_ms, detection_id, bundle.version
+        )
 
         candidate_published = False
         rare_blocked = False

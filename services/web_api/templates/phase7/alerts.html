@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Alerts Workflow - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Alerts Workflow</h1>
+        <p class="page-subtitle">Acknowledge, investigate, resolve, assign, and annotate security alerts</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Created (UTC)</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Source IP</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Assignee</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                <tr data-alert-row="{{ alert.id }}">
+                    <td class="mono-cell">{{ alert.id }}</td>
+                    <td class="mono-cell">{{ alert.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td class="strong">{{ alert.title }}</td>
+                    <td class="mono-strong">{{ alert.src_ip }}</td>
+                    <td><span class="badge badge-{{ alert.severity.value }}">{{ alert.severity.value }}</span></td>
+                    <td><span class="status-pill" data-alert-status="{{ alert.id }}">{{ alert.status.value }}</span></td>
+                    <td class="mono-cell" data-alert-assignee="{{ alert.id }}">{{ alert.assigned_username or 'unassigned' }}</td>
+                    <td>
+                        {% if can(Permission.ALERT_MANAGE) %}
+                        <div class="phase7-toolbar">
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="acknowledged" data-alert-id="{{ alert.id }}">Acknowledge</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="investigating" data-alert-id="{{ alert.id }}">Investigate</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="resolved" data-alert-id="{{ alert.id }}">Resolve</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="false_positive" data-alert-id="{{ alert.id }}">False positive</button>
+                            <input type="number" min="1" aria-label="Assignee user ID for alert {{ alert.id }}" data-alert-assign-input="{{ alert.id }}" placeholder="user id">
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="assign" data-alert-id="{{ alert.id }}">Assign</button>
+                            <input type="text" maxlength="500" aria-label="Comment for alert {{ alert.id }}" data-alert-comment-input="{{ alert.id }}" placeholder="comment">
+                            <button type="button" class="btn btn-secondary btn-sm" data-alert-action="comment" data-alert-id="{{ alert.id }}">Comment</button>
+                        </div>
+                        {% else %}
+                        <span class="text-muted">Read-only</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty-cell">No alerts recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

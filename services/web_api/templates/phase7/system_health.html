@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}System Health - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">System Health</h1>
+        <p class="page-subtitle">Sensor, queue, inference, model, and dependency status</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="/readyz" class="btn btn-secondary btn-sm">Readiness probe</a>
+        {% if can(Permission.USERS_MANAGE) %}<a href="{{ url_for('pages.processes') }}" class="btn btn-secondary btn-sm">Process Monitor</a>{% endif %}
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="kpi-grid">
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Sensor mode</span></div><div class="kpi-value kpi-info">{{ capture_mode|upper }}</div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Firewall mode</span></div><div class="kpi-value kpi-warning">{{ firewall_mode|upper }}</div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Mean inference</span></div><div class="kpi-value">{{ latency }} <span class="text-muted">ms</span></div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Active model</span></div><div class="kpi-value kpi-purple">{{ model_version or 'unknown' }}</div></div>
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Dependency checks</h2>
+    <table class="phase7-table">
+        <tbody>
+            <tr><th scope="row">Database</th><td><span class="badge badge-benign">check via /readyz</span></td></tr>
+            <tr><th scope="row">Redis / queue</th><td><span class="badge badge-benign">check via /readyz</span></td></tr>
+            <tr><th scope="row">Real enforcement</th><td>{% if real_enforcement %}<span class="badge badge-critical">enabled</span>{% else %}<span class="badge badge-medium">disabled (dry-run)</span>{% endif %}</td></tr>
+            <tr><th scope="row">Correlation ID</th><td class="mono-cell">{{ correlation_id }}</td></tr>
+        </tbody>
+    </table>
+    <p class="text-muted">The readiness endpoint reports database, Redis, and model checks without exposing secrets.</p>
+</div>
+{% endblock %}

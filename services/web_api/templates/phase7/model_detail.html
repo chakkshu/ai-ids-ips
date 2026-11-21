@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Model {{ artifact.version }} - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Model: <span class="mono">{{ artifact.version }}</span></h1>
+        <p class="page-subtitle">Evaluation metrics, drift, lifecycle controls, and known limitations</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.models') }}" class="btn btn-secondary btn-sm">All models</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Registration</h2>
+    <table class="phase7-table">
+        <tbody>
+            <tr><th scope="row">Status</th><td><span class="status-pill">{{ artifact.status }}</span></td></tr>
+            <tr><th scope="row">Active</th><td>{{ 'Yes' if artifact.is_active else 'No' }}</td></tr>
+            <tr><th scope="row">Algorithm</th><td>{{ artifact.algorithm }}</td></tr>
+            <tr><th scope="row">Dataset hash</th><td class="mono-cell">{{ artifact.dataset_hash }}</td></tr>
+            <tr><th scope="row">Feature count</th><td class="mono-cell">{{ config.get('variant_feature_count', 'n/a') }}</td></tr>
+            <tr><th scope="row">Sample count</th><td class="mono-cell">{{ metrics.get('sample_count', 'n/a') }}</td></tr>
+            <tr><th scope="row">Split</th><td class="mono-cell">{{ metrics.get('split', 'n/a') }}</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="chart-grid">
+    <div class="soc-card section-card">
+        <h2 class="card-title">Headline metrics</h2>
+        <table class="phase7-table">
+            <tbody>
+                <tr><th scope="row">Accuracy</th><td class="mono-cell">{{ metrics.get('accuracy', 'n/a') }}</td></tr>
+                <tr><th scope="row">Macro F1</th><td class="mono-cell">{{ metrics.get('macro_avg', {}).get('f1-score', 'n/a') }}</td></tr>
+                <tr><th scope="row">Weighted F1</th><td class="mono-cell">{{ metrics.get('weighted_avg', {}).get('f1-score', 'n/a') }}</td></tr>
+                <tr><th scope="row">Capped benign FPR</th><td class="mono-cell">{{ metrics.get('benign_false_positive_rate', 'n/a') }}</td></tr>
+                <tr><th scope="row">Low-support classes</th><td class="mono-cell">{{ metrics.get('low_support_classes', [])|join(', ') }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="soc-card section-card">
+        <h2 class="card-title">Drift status</h2>
+        {% if drift %}
+        <table class="phase7-table">
+            <tbody>
+                <tr><th scope="row">Drift detected</th><td>{{ 'Yes' if drift.drift_detected else 'No' }}</td></tr>
+                <tr><th scope="row">PSI</th><td class="mono-cell">{{ "%.4f"|format(drift.psi_score) }}</td></tr>
+                <tr><th scope="row">KS statistic</th><td class="mono-cell">{{ "%.4f"|format(drift.ks_statistic) }}</td></tr>
+                <tr><th scope="row">Sample size</th><td class="mono-cell">{{ drift.sample_size }}</td></tr>
+                <tr><th scope="row">Evaluated (UTC)</th><td class="mono-cell">{{ drift.evaluated_at.isoformat() }}</td></tr>
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted">No drift evaluation recorded for this version.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Per-class metrics</h2>
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead><tr><th scope="col">Class</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th><th scope="col">Support</th></tr></thead>
+            <tbody>
+                {% for label, values in metrics.get('per_class', {}).items() %}
+                <tr>
+                    <td class="strong">{{ label }}</td>
+                    <td class="mono-cell">{{ values.get('precision', 'n/a') }}</td>
+                    <td class="mono-cell">{{ values.get('recall', 'n/a') }}</td>
+                    <td class="mono-cell">{{ values.get('f1-score', values.get('f1', 'n/a')) }}</td>
+                    <td class="mono-cell">{{ values.get('support', 'n/a') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty-cell">Per-class metrics are not available in the stored artifact.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Confusion matrix (normalized)</h2>
+    {% set cm = metrics.get('confusion_matrix', {}) %}
+    {% if cm.get('labels') and cm.get('normalized') %}
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead><tr><th scope="col">Actual \ Predicted</th>{% for label in cm['labels'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for row in cm['normalized'] %}
+                <tr>
+                    <th scope="row">{{ cm['labels'][loop.index0] }}</th>
+                    {% for value in row %}<td class="mono-cell">{{ "%.3f"|format(value) }}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted">Confusion matrix is not available in the stored artifact.</p>
+    {% endif %}
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Observed top features</h2>
+    <p class="text-muted">Feature names ranked by frequency in the last 200 attributions for this version. Global importances are not stored as a separate artifact.</p>
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead><tr><th scope="col">Feature</th><th scope="col">Attributions</th></tr></thead>
+            <tbody>
+                {% for name, count in observed_features %}
+                <tr><td class="mono-cell">{{ name }}</td><td>{{ count }}</td></tr>
+                {% else %}
+                <tr><td colspan="2" class="empty-cell">No attributions recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="soc-card section-card">
+    <h2 class="card-title">Honesty notes</h2>
+    <ul class="honesty-list">
+        {% for note in honesty_notes %}<li>{{ note }}</li>{% endfor %}
+    </ul>
+</div>
+
+{% if can(Permission.MODELS_MANAGE) %}
+<div class="soc-card section-card">
+    <h2 class="card-title">Lifecycle controls (Admin only)</h2>
+    <p class="text-muted">Every action is written to the tamper-evident audit chain.</p>
+    <div class="phase7-toolbar">
+        <button type="button" class="btn btn-primary btn-sm" data-model-action="promote" data-model-version="{{ artifact.version }}" data-confirm-message="Promote {{ artifact.version }} to active? This changes the serving model.">Promote this version</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-model-action="rollback" data-model-version="{{ artifact.version }}" data-confirm-message="Roll back from {{ artifact.version }}? The previous active version will be restored.">Rollback</button>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

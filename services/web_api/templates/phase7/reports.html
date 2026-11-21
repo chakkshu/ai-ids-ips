@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Reports</h1>
+        <p class="page-subtitle">Bounded CSV and PDF summaries generated on demand or on a schedule</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="chart-grid">
+    <div class="soc-card section-card">
+        <h2 class="card-title">Generate a report</h2>
+        <form id="report-form" data-report-form>
+            <div class="phase7-toolbar">
+                <label>Title
+                    <input type="text" name="title" maxlength="120" value="AI-IDS/IPS Security Report">
+                </label>
+                <label>Format
+                    <select name="format">
+                        <option value="csv">CSV</option>
+                        <option value="pdf">PDF</option>
+                    </select>
+                </label>
+                <label>Range (minutes)
+                    <input type="number" name="range_minutes" min="5" max="10080" value="1440">
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm">Generate</button>
+            </div>
+        </form>
+        <p class="live-state" id="report-result" role="status"></p>
+        <p class="text-muted">CSV cells are escaped against spreadsheet formula injection. Reports are capped at 1000 rows and 2 MiB.</p>
+    </div>
+
+    <div class="soc-card section-card">
+        <h2 class="card-title">Scheduled reports</h2>
+        <div class="soc-table-wrapper">
+            <table class="phase7-table">
+                <thead><tr><th scope="col">Name</th><th scope="col">Interval</th><th scope="col">Format</th><th scope="col">Last run (UTC)</th></tr></thead>
+                <tbody>
+                    {% for schedule in schedules %}
+                    <tr>
+                        <td class="strong">{{ schedule.name }}</td>
+                        <td>{{ schedule.interval_minutes }} min</td>
+                        <td>{{ schedule.format|upper }}</td>
+                        <td class="mono-cell">{{ schedule.last_run_at or 'never' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-cell">No schedules configured.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if can(Permission.USERS_MANAGE) %}
+        <p class="text-muted">Audit log exports are restricted to Admins and are available from the audit page.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

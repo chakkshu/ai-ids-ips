@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Safety Settings - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Safety Settings</h1>
+        <p class="page-subtitle">Capture mode, containment kill switch, and approval mode</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <form id="settings-form" data-settings-form>
+        <table class="phase7-table">
+            <tbody>
+                <tr>
+                    <th scope="row"><label for="capture-mode">Capture mode</label></th>
+                    <td>
+                        <select id="capture-mode" name="capture_mode">
+                            <option value="simulation"{% if capture_mode == 'simulation' %} selected{% endif %}>Simulation (safe default)</option>
+                            <option value="live"{% if capture_mode == 'live' %} selected{% endif %}>Live</option>
+                        </select>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="kill-switch">Prevention kill switch</label></th>
+                    <td><input type="checkbox" id="kill-switch" name="kill_switch"{% if kill_switch %} checked{% endif %}></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="approval-mode">Approval mode</label></th>
+                    <td><input type="checkbox" id="approval-mode" name="approval_mode"{% if approval_mode %} checked{% endif %}></td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="phase7-toolbar">
+            <button type="submit" class="btn btn-primary btn-sm">Save settings</button>
+            <span class="live-state" id="settings-result" role="status"></span>
+        </div>
+    </form>
+    <p class="text-muted">Changes are written to the audit log. Dry-run remains the default until real enforcement is explicitly enabled outside simulation.</p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}IP Profile {{ profile.ip_address }} - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">IP Profile: <span class="mono">{{ profile.ip_address }}</span></h1>
+        <p class="page-subtitle">Observed attack types and severity for this address</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.threat_intel') }}" class="btn btn-secondary btn-sm">All profiles</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <table class="phase7-table">
+        <tbody>
+            <tr><th scope="row">First seen (UTC)</th><td class="mono-cell">{{ profile.first_seen.isoformat() }}</td></tr>
+            <tr><th scope="row">Last seen (UTC)</th><td class="mono-cell">{{ profile.last_seen.isoformat() }}</td></tr>
+            <tr><th scope="row">Detection count</th><td class="mono-cell">{{ profile.detection_count }}</td></tr>
+            <tr><th scope="row">Max severity</th><td><span class="badge badge-{{ profile.max_severity }}">{{ profile.max_severity }}</span></td></tr>
+            <tr><th scope="row">Reverse DNS</th><td class="mono-cell">{{ profile.reverse_dns or '-' }}</td></tr>
+            <tr><th scope="row">Attack types</th><td class="mono-cell">{{ profile.attack_types_json }}</td></tr>
+            <tr><th scope="row">Last enriched (UTC)</th><td class="mono-cell">{{ profile.last_enriched_at.isoformat() if profile.last_enriched_at else 'never' }}</td></tr>
+        </tbody>
+    </table>
+    <p class="text-muted">Provider credentials and raw payloads are never rendered.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Process Monitor - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Process Monitor</h1>
+        <p class="page-subtitle">Host-only psutil snapshot with bounded refresh and anomaly thresholds</p>
+    </div>
+    <div class="page-header-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="process-refresh" data-process-refresh>Refresh</button>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="kpi-grid">
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Host</span></div><div class="kpi-value kpi-info">{{ monitor.host }}</div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>CPU count</span></div><div class="kpi-value">{{ monitor.cpu_count }}</div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Memory used</span></div><div class="kpi-value kpi-warning">{{ monitor.memory_percent }}%</div></div>
+    <div class="soc-card kpi-card"><div class="kpi-label"><span>Processes seen</span></div><div class="kpi-value">{{ monitor.process_count }}</div></div>
+</div>
+
+<div class="soc-card section-card">
+    <p class="text-muted">
+        Thresholds: CPU ≥ {{ monitor.thresholds.cpu_percent }}%, memory ≥ {{ monitor.thresholds.memory_percent }}%,
+        connections ≥ {{ monitor.thresholds.connections }}. Server responses are cached for 5 seconds to avoid load.
+    </p>
+    <div class="soc-table-wrapper">
+        <table class="phase7-table" id="process-table">
+            <thead>
+                <tr><th scope="col">PID</th><th scope="col">Name</th><th scope="col">CPU %</th><th scope="col">Memory %</th><th scope="col">Connections</th><th scope="col">Anomalies</th></tr>
+            </thead>
+            <tbody>
+                {% for proc in monitor.processes %}
+                <tr>
+                    <td class="mono-cell">{{ proc.pid }}</td>
+                    <td class="mono-cell">{{ proc.name }}</td>
+                    <td class="mono-cell">{{ proc.cpu_percent }}</td>
+                    <td class="mono-cell">{{ proc.memory_percent }}</td>
+                    <td class="mono-cell">{{ proc.connections }}</td>
+                    <td>{% for flag in proc.anomalies %}<span class="badge badge-high">{{ flag }}</span>{% else %}<span class="text-muted">none</span>{% endfor %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-cell">No readable processes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted">Only process names and counters are displayed. No command lines or environment data are collected.</p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Whitelist - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Whitelist</h1>
+        <p class="page-subtitle">Protected networks and addresses excluded from automated blocking</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.blocked_ips') }}" class="btn btn-secondary btn-sm">Blocked IPs</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr><th scope="col">ID</th><th scope="col">CIDR</th><th scope="col">Description</th><th scope="col">Immutable</th><th scope="col">Created (UTC)</th></tr>
+            </thead>
+            <tbody>
+                {% for entry in entries %}
+                <tr>
+                    <td class="mono-cell">{{ entry.id }}</td>
+                    <td class="mono-strong">{{ entry.cidr }}</td>
+                    <td>{{ entry.description }}</td>
+                    <td>{% if entry.is_immutable %}<span class="badge badge-high">yes</span>{% else %}no{% endif %}</td>
+                    <td class="mono-cell">{{ entry.created_at.isoformat() }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty-cell">No whitelist entries recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

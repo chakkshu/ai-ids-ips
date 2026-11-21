@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Threat Intelligence - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Threat Intelligence</h1>
+        <p class="page-subtitle">Per-IP profiles accumulated from detections and enrichment</p>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr><th scope="col">IP address</th><th scope="col">Detections</th><th scope="col">Max severity</th><th scope="col">Reverse DNS</th><th scope="col">Last seen (UTC)</th><th scope="col">Profile</th></tr>
+            </thead>
+            <tbody>
+                {% for profile in profiles %}
+                <tr>
+                    <td class="mono-strong">{{ profile.ip_address }}</td>
+                    <td>{{ profile.detection_count }}</td>
+                    <td><span class="badge badge-{{ profile.max_severity }}">{{ profile.max_severity }}</span></td>
+                    <td class="mono-cell">{{ profile.reverse_dns or '-' }}</td>
+                    <td class="mono-cell">{{ profile.last_seen.isoformat() }}</td>
+                    <td><a href="{{ url_for('pages.threat_intel_detail', ip_address=profile.ip_address) }}">View</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-cell">No IP profiles recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

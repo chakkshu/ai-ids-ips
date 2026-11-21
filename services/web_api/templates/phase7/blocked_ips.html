@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Blocked IPs - AI-IDS/IPS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/phase7.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Blocked IPs</h1>
+        <p class="page-subtitle">Containment rules and their enforcement mode</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('pages.whitelist') }}" class="btn btn-secondary btn-sm">Whitelist</a>
+        <a href="{{ url_for('pages.approvals') }}" class="btn btn-secondary btn-sm">Approvals</a>
+    </div>
+</div>
+{% include "phase7/_banners.html" %}
+
+<div class="soc-card section-card">
+    <div class="soc-table-wrapper">
+        <table class="phase7-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">IP address</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Escalation</th>
+                    <th scope="col">Mode</th>
+                    <th scope="col">Expires (UTC)</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for block in blocks %}
+                <tr>
+                    <td class="mono-cell">{{ block.id }}</td>
+                    <td class="mono-strong">{{ block.ip_address }}</td>
+                    <td>{{ block.reason }}</td>
+                    <td><span class="status-pill">{{ block.status.value }}</span></td>
+                    <td>{{ block.escalation_level }}</td>
+                    <td>{% if block.is_dry_run %}<span class="badge badge-medium">dry-run</span>{% else %}<span class="badge badge-critical">real</span>{% endif %}</td>
+                    <td class="mono-cell">{{ block.expires_at.isoformat() }}</td>
+                    <td>
+                        {% if can(Permission.PREVENTION_MANAGE) %}
+                        <div class="phase7-toolbar">
+                            <button type="button" class="btn btn-secondary btn-sm" data-block-action="unblock" data-block-id="{{ block.id }}">Unblock</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-block-action="extend" data-block-id="{{ block.id }}">Extend</button>
+                        </div>
+                        {% else %}<span class="text-muted">Read-only</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty-cell">No blocked IPs recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/phase7/workflows.js') }}" nonce="{{ csp_nonce }}" defer></script>
+{% endblock %}

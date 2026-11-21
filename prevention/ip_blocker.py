@@ -19,6 +19,7 @@ from typing import Any, Self
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from core import live_events
 from core.config import settings
 from core.db import ScopedSession
 from core.logging import get_correlation_id, get_logger
@@ -741,6 +742,15 @@ class BlockManager:
                 block_id=block.id,
             )
             report["expired"] += 1
+            live_events.publish(
+                "block:expired",
+                {
+                    "id": int(block.id),
+                    "ip_address": block.ip_address,
+                    "status": block.status.value,
+                    "mode": "dry_run" if bool(block.is_dry_run) else "active",
+                },
+            )
         if due:
             self._audit("FIREWALL_EXPIRY_PROCESSED", "bulk", **report)
         return report

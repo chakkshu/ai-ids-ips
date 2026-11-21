@@ -274,6 +274,13 @@ def create_app(
             "can": can,
             "Permission": Permission,
             "correlation_id": getattr(g, "correlation_id", get_correlation_id()),
+            "simulation_mode": settings.is_simulation_mode(),
+            "firewall_mode": settings.PREVENTION_MODE,
+            "real_enforcement": (
+                not settings.is_simulation_mode()
+                and settings.PREVENTION_MODE == "active"
+                and settings.PREVENTION_ALLOW_REAL_ENFORCEMENT
+            ),
         }
 
     # 7. Error handlers.
@@ -312,8 +319,15 @@ def create_app(
     from services.web_api.blueprints.auth import auth_bp
     from services.web_api.blueprints.dashboard import dashboard_bp
     from services.web_api.blueprints.health import health_bp
+    from services.web_api.blueprints.ops import ops_bp
+    from services.web_api.blueprints.pages import pages_bp
     from services.web_api.blueprints.prevention import prevention_bp
+    from services.web_api.blueprints.registry_ui import registry_ui_bp
+    from services.web_api.blueprints.reports import reports_bp
+    from services.web_api.blueprints.stats import stats_bp
+    from services.web_api.blueprints.system import system_bp
     from services.web_api.blueprints.users import users_bp
+    from services.web_api.live import register_socket_handlers, start_live_batcher
 
     app.register_blueprint(prevention_bp)
     app.register_blueprint(dashboard_bp)
@@ -321,5 +335,15 @@ def create_app(
     app.register_blueprint(users_bp)
     app.register_blueprint(audit_bp)
     app.register_blueprint(health_bp)
+    app.register_blueprint(stats_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(registry_ui_bp)
+    app.register_blueprint(system_bp)
+    app.register_blueprint(ops_bp)
+    app.register_blueprint(pages_bp)
+
+    register_socket_handlers(socketio)
+    if not app.config.get("TESTING"):
+        start_live_batcher(socketio)
 
     return app, socketio
