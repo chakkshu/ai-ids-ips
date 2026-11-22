@@ -42,6 +42,7 @@ def cmd_seed_db(args: argparse.Namespace) -> int:
         log_security_event,
         record_password_history,
     )
+    from prevention.policy import get_or_create_policy
 
     # Ensure all tables exist in database schema
     Base.metadata.create_all(engine)
@@ -108,6 +109,13 @@ def cmd_seed_db(args: argparse.Namespace) -> int:
                     created_by_user_id=admin_user.id if admin_user else None,
                 )
                 session.add(wl_entry)
+
+        # 3. Seed the active prevention policy using the existing documented
+        # defaults. get_or_create_policy() is a no-op when a row already exists.
+        logger.info("Ensuring default prevention policy exists")
+        get_or_create_policy(
+            session, actor_user_id=admin_user.id if admin_user else None
+        )
 
     logger.info("Database seeding completed successfully.")
     return 0

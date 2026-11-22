@@ -52,7 +52,7 @@ SIDEBAR_PERMISSIONS: dict[str, Permission] = {
     "Attack History": Permission.DASHBOARD_VIEW,
     "Alerts Workflow": Permission.ALERT_VIEW,
     "Blocked IPs & Whitelist": Permission.PREVENTION_VIEW,
-    "Pending Approvals": Permission.PREVENTION_VIEW,
+    "Pending Approvals": Permission.PREVENTION_MANAGE,
     "Prevention Policy": Permission.PREVENTION_VIEW,
     "Tamper-Evident Audit": Permission.AUDIT_VIEW,
     "Threat Intelligence": Permission.THREAT_INTEL_VIEW,

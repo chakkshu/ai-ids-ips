@@ -16,13 +16,13 @@ from core.models.alert import Alert
 from core.models.detection import Detection
 from core.models.mlops import DriftMetric, ModelArtifact
 from core.models.network import NetworkFlow
-from core.models.prevention import BlockedIP, BlockStatus, PolicyConfig, Whitelist
+from core.models.prevention import BlockedIP, BlockStatus, Whitelist
 from core.models.threat import IPProfile
 from core.rbac import Permission
 from core.schemas_stats import StatsQuery
 from core.security import permission_required
 from ml.registry import store
-from prevention.policy import PolicySettings
+from prevention.policy import PolicySettings, get_or_create_policy
 from services.analytics import (
     attack_categories,
     trend,
@@ -143,7 +143,7 @@ def whitelist():
 
 
 @pages_bp.get("/approvals")
-@permission_required(Permission.PREVENTION_VIEW)
+@permission_required(Permission.PREVENTION_MANAGE)
 def approvals():
     with get_db_session() as db:
         rows = (
@@ -160,10 +160,10 @@ def approvals():
 @permission_required(Permission.PREVENTION_VIEW)
 def policy():
     with get_db_session() as db:
-        config = db.query(PolicyConfig).order_by(PolicyConfig.created_at.desc()).first()
-        policy_view = PolicySettings.from_config(
-            config.config_json if config else None
-        ).model_dump(mode="json")
+        config = get_or_create_policy(db)
+        policy_view = PolicySettings.from_config(config.config_json).model_dump(
+            mode="json"
+        )
     return render_template("phase7/policy.html", policy=policy_view)
 
 

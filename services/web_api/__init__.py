@@ -291,18 +291,39 @@ def create_app(
 
     @app.errorhandler(401)
     def handle_401(error):
+        logger.warning(
+            "Authentication required on %s %s (endpoint=%s, correlation_id=%s)",
+            request.method,
+            request.path,
+            request.endpoint,
+            getattr(g, "correlation_id", None),
+        )
         if _wants_json():
             return jsonify({"error": "authentication_required", "status": 401}), 401
         return render_template("errors/401.html"), 401
 
     @app.errorhandler(403)
     def handle_403(error):
+        logger.warning(
+            "Forbidden response on %s %s (endpoint=%s, correlation_id=%s)",
+            request.method,
+            request.path,
+            request.endpoint,
+            getattr(g, "correlation_id", None),
+        )
         if _wants_json():
             return jsonify({"error": "forbidden", "status": 403}), 403
         return render_template("errors/403.html"), 403
 
     @app.errorhandler(404)
     def handle_404(error):
+        logger.warning(
+            "Resource not found on %s %s (endpoint=%s, correlation_id=%s)",
+            request.method,
+            request.path,
+            request.endpoint,
+            getattr(g, "correlation_id", None),
+        )
         if _wants_json():
             return jsonify({"error": "not_found", "status": 404}), 404
         return render_template("errors/404.html"), 404

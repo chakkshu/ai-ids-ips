@@ -693,11 +693,13 @@ def _unauthenticated_response():
 def _forbidden_response(action: str) -> Any:
     """Return 403 for authenticated callers lacking permission."""
     logger.warning(
-        "Unauthorized access attempt: user=%s role=%s method=%s path=%s",
+        "Unauthorized access attempt: user=%s role=%s method=%s path=%s "
+        "correlation_id=%s",
         getattr(current_user, "username", "anonymous"),
         getattr(getattr(current_user, "role", None), "value", "unknown"),
         request.method,
         request.path,
+        get_correlation_id(),
     )
     if current_user.is_authenticated:
         log_security_event(
@@ -711,6 +713,7 @@ def _forbidden_response(action: str) -> Any:
                 required_action=action,
                 method=request.method,
                 path=request.path,
+                correlation_id=get_correlation_id(),
             ),
         )
     if _wants_json_response():

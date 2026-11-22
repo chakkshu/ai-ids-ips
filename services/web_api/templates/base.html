@@ -51,9 +51,13 @@
                 <a href="{{ url_for('pages.blocked_ips') }}" class="nav-link {% if request.endpoint in ('pages.blocked_ips', 'pages.whitelist') %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">⛔</span> Blocked IPs &amp; Whitelist
                 </a>
+                {% endif %}
+                {% if can(Permission.PREVENTION_MANAGE) %}
                 <a href="{{ url_for('pages.approvals') }}" class="nav-link {% if request.endpoint == 'pages.approvals' %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">⏳</span> Pending Approvals
                 </a>
+                {% endif %}
+                {% if can(Permission.PREVENTION_VIEW) %}
                 <a href="{{ url_for('pages.policy') }}" class="nav-link {% if request.endpoint == 'pages.policy' %}active{% endif %}">
                     <span class="nav-icon" aria-hidden="true">⚙️</span> Prevention Policy
                 </a>
