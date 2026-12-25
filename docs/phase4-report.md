@@ -1,7 +1,7 @@
 # Phase 4 — Destination Port ablation on CICIDS2017
 
-Status: **complete**. Both model versions are staged and registered as `staged` / `is_active=false`. **Neither model was activated.**
-`ml/registry/active.json` exists: **False**.
+Status: **complete**. At the end of Phase 4, both model versions were staged and registered as `staged` / `is_active=false`, and `ml/registry/active.json` did not exist.
+*(Post-Phase-4 update: `cicids-80k-no-port` was subsequently promoted as the active model via the audited registry service; `ml/registry/active.json` now points to `{"version": "cicids-80k-no-port"}`, while `cicids-80k-full` remains staged.)*
 
 ## Objective
 

@@ -146,7 +146,6 @@ class Settings(BaseSettings):
 
     # Machine Learning & MLOps
     ML_MODEL_REGISTRY_PATH: str = str(BASE_DIR / "ml" / "registry")
-    ML_ACTIVE_MODEL_VERSION: str = "1.0.0"
     ML_DRIFT_THRESHOLD_PSI: float = 0.25
     ML_DRIFT_CRITICAL_PSI: float = 0.5
     ML_DRIFT_P_VALUE_THRESHOLD: float = 0.05

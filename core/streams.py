@@ -163,7 +163,7 @@ class RedisStreamIO:
             "streams": {self.stream: marker},
             "count": count,
         }
-        if block_ms is not None:
+        if block_ms is not None and block_ms > 0:
             kwargs["block"] = block_ms
         result = (
             self.client.xreadgroup(self.consumer_group, self.consumer_name, **kwargs)

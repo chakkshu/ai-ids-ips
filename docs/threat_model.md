@@ -36,7 +36,7 @@ This threat model uses the **STRIDE** methodology (Spoofing, Tampering, Repudiat
  +-----------------------------------------------+-----------------------------------------------+
  | PROCESSING & CONTROL SUBSYSTEM (Authenticated Private Network)                                |
  |                                                                                               |
- |   [ Redis Broker (Stream: flows:raw) ] ◄─── Mutual Auth / Password Bound                      |
+ |   [ Redis Broker (Stream: raw-flows) ] ◄─── Mutual Auth / Password Bound                      |
  |                 │                                                                             |
  |                 ▼                                                                             |
  |   [ Detection Engine ] ──► [ Model Registry (Cryptographic Signatures) ]                     |
@@ -127,7 +127,7 @@ Under no circumstances are firewall commands executed through a command shell.
 
 #### 5.3 Web Security Headers
 All HTTP responses passing through Nginx and Flask inject enterprise-grade defensive headers:
-- `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-...'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss:; font-src 'self'; frame-ancestors 'none';`
+- `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-...'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (plus `upgrade-insecure-requests` in production)
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
@@ -139,3 +139,11 @@ All HTTP responses passing through Nginx and Flask inject enterprise-grade defen
 - **Two-Factor Authentication**: RFC 6238 TOTP using SHA-1 (compatible with Google Authenticator / Aegis / 1Password), requiring 6-digit verification codes within a $\pm 1$ step tolerance window.
 - **Envelope Encryption**: AES-256-GCM with unique 96-bit nonces per record. Keys are never hardcoded or logged in plaintext.
 - **Audit Hash Ledger**: HMAC-SHA256 chaining.
+
+---
+
+### 6. Accepted Dependency Risks
+
+| Package | Version | Advisory | Fix Available | Affected Component | Disposition & Rationale |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `pillow` | `13.0.0` | `CVE-2026-137940` (CWE-190) | None listed (per `pip-audit` on 2026-12-25) | `PIL.ImageMath` integer divide/modulo (`DIV_I` / `MOD_I`) on mode-`I` (signed 32-bit) images, e.g. crafted TIFFs, causing `INT32_MIN` / `-1` or `% -1` overflow and `SIGFPE` crash | **Accepted (low/no practical risk).** This platform never imports `PIL.ImageMath`, never parses TIFFs, and never opens or processes user-supplied images. Pillow is only pulled in transitively via `qrcode[pil]>=7.4.2` to render server-generated `otpauth://` TOTP provisioning URIs into black-and-white PNG data URIs in `core/security.py`. Revisit when a patched Pillow release is published. |

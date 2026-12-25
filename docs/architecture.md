@@ -31,7 +31,7 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
  +--------------------------------------------------------------------------------------------------+
  |                                     MESSAGE BUS & CACHE LAYER                                    |
  |                                                                                                  |
- |      Redis 7: Stream "flows:raw" | Stream "detections:stream" | PubSub "realtime:events"         |
+ |      Redis 7: Stream "raw-flows" | Stream "detections:stream" | PubSub "realtime:events"         |
  +---------------------------------------+-------------------------------+--------------------------+
                                          |                               |
                                          | Flow Records                  | Detection Notifications
@@ -115,11 +115,11 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
   - Flow termination logic driven by TCP FIN/RST flags and configurable timeouts (Activity timeout: 120s, Idle timeout: 30s).
 - **CICFlowMeter Feature Extraction**:
   - Extracts 80+ standard features matching the CICIDS2017 feature specification (duration, packet counts, length statistics, flow bytes/sec, flow packets/sec, inter-arrival times (IAT), TCP flags, window sizes, active/idle periods).
-- **Queue Publishing**: Serializes completed flow vectors into JSON and pushes to Redis Stream `flows:raw`.
+- **Queue Publishing**: Serializes completed flow vectors into JSON and pushes to Redis Stream `raw-flows`.
 - **Host Execution Support**: On Windows, packet sniffing within containerized network namespaces requires privileged host access or raw Npcap binding. The sensor is designed to run either in Docker (Linux `network_mode: host`) or natively on Windows as a standalone agent connecting to the Redis broker.
 
 #### 2.3 `detection-engine` Service
-- **Consumer Model**: Multi-threaded or asynchronous worker polling Redis Stream `flows:raw` with consumer groups for scalable horizontal fan-out.
+- **Consumer Model**: Multi-threaded or asynchronous worker polling Redis Stream `raw-flows` with consumer groups for scalable horizontal fan-out.
 - **Machine Learning Inference**:
   - **Random Forest Classifier**: Multi-class categorization across 15 classes (Benign, DoS Hulk, DoS GoldenEye, DoS slowloris, DoS Slowhttptest, DDoS, PortScan, FTP-Patator, SSH-Patator, Botnet, Web Attack - Brute Force, Web Attack - XSS, Web Attack - Sql Injection, Infiltration, Heartbleed).
   - **Isolation Forest**: Unsupervised anomaly detection trained purely on baseline benign traffic to flag previously unseen/zero-day signatures.

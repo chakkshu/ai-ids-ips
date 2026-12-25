@@ -176,7 +176,6 @@ def cmd_web_api(args: argparse.Namespace) -> int:
     """Launch the Web API & SOC Dashboard."""
     logger.info(f"Starting Web API server on {args.host}:{args.port}...")
     upgrade_database()
-    # Placeholder for Phase 2/7 full Flask web application factory
     from services.web_api import create_app
 
     app, socketio = create_app()
