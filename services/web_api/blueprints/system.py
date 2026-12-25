@@ -18,6 +18,7 @@ from core.models.detection import Detection
 from core.rbac import Permission
 from core.security import log_security_event, permission_required
 from ml.registry import store
+from prevention.ip_blocker import real_enforcement_enabled
 from prevention.policy import get_or_create_policy
 from services.system import snapshot
 from services.web_api.validation import parse_json
@@ -72,13 +73,17 @@ def health():
             or store.active_version(store.registry_root())
             or "unknown"
         )
+        policy = get_or_create_policy(db)
+        policy_cfg: dict[str, Any] = json.loads(policy.config_json or "{}")
+        kill_switch = bool(settings.PREVENTION_KILL_SWITCH) or bool(
+            policy_cfg.get("kill_switch", False)
+        )
     return jsonify(
         {
             "sensor_mode": settings.get_capture_mode(),
             "firewall_mode": settings.PREVENTION_MODE,
-            "real_enforcement": not settings.is_simulation_mode()
-            and settings.PREVENTION_MODE == "active"
-            and settings.PREVENTION_ALLOW_REAL_ENFORCEMENT,
+            "kill_switch": kill_switch,
+            "real_enforcement": real_enforcement_enabled() and not kill_switch,
             "queue_depth": queue_depth,
             "inference_latency_ms": round(float(latency), 3),
             "model_version": str(model_version),

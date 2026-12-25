@@ -83,8 +83,43 @@ def test_system_health_api_requires_dashboard_view(
     payload = response.get_json()
     assert payload["sensor_mode"] in ("live", "simulation")
     assert payload["firewall_mode"] in ("dry_run", "active")
+    assert isinstance(payload["kill_switch"], bool)
     assert payload["real_enforcement"] is False
     assert payload["inference_latency_ms"] >= 0
+
+
+def test_system_health_honors_env_and_policy_kill_switch(
+    auth_client: Any, monkeypatch: Any
+) -> None:
+    admin, _ = auth_client(username="ks-admin", role=UserRole.ADMIN)
+    monkeypatch.setattr(settings, "CAPTURE_MODE", "live")
+    monkeypatch.setattr(settings, "SENSOR_SIMULATION_MODE", False)
+    monkeypatch.setattr(settings, "PREVENTION_MODE", "active")
+    monkeypatch.setattr(settings, "PREVENTION_ALLOW_REAL_ENFORCEMENT", True)
+    monkeypatch.setattr(settings, "PREVENTION_KILL_SWITCH", False)
+
+    # Active live configuration without kill switch reports real_enforcement True.
+    enabled = admin.get("/api/v1/system/health").get_json()
+    assert enabled["kill_switch"] is False
+    assert enabled["real_enforcement"] is True
+
+    # Env kill switch disables real_enforcement and sets kill_switch True.
+    monkeypatch.setattr(settings, "PREVENTION_KILL_SWITCH", True)
+    env_killed = admin.get("/api/v1/system/health").get_json()
+    assert env_killed["kill_switch"] is True
+    assert env_killed["real_enforcement"] is False
+
+    # Persisted policy kill_switch also disables real_enforcement even if env is False.
+    monkeypatch.setattr(settings, "PREVENTION_KILL_SWITCH", False)
+    updated = put_json(
+        admin,
+        "/api/v1/system/settings",
+        {"capture_mode": "live", "kill_switch": True, "approval_mode": False},
+    )
+    assert updated.status_code == 200
+    policy_killed = admin.get("/api/v1/system/health").get_json()
+    assert policy_killed["kill_switch"] is True
+    assert policy_killed["real_enforcement"] is False
 
 
 def test_process_monitor_is_admin_only_and_bounded(auth_client: Any) -> None:
