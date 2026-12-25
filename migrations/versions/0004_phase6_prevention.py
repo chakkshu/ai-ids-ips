@@ -280,3 +280,11 @@ def downgrade() -> None:
         "prevention_candidates",
     ):
         op.drop_table(table)
+    # Only drop the enum types created by this migration on PostgreSQL.
+    # alert_severity_enum is owned by 0001_initial_schema (create_type=False here).
+    if op.get_bind().dialect.name == "postgresql":
+        for enum_name in (
+            "notification_channel_enum",
+            "notification_status_enum",
+        ):
+            op.execute(f"DROP TYPE IF EXISTS {enum_name}")
