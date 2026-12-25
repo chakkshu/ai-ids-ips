@@ -8,9 +8,9 @@ import json
 import os
 import re
 from datetime import UTC, datetime, timedelta
+from html import escape as xml_escape
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape as xml_escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -47,7 +47,7 @@ def csv_safe(value: Any) -> str:
 def pdf_safe(value: Any) -> str:
     """Escape markup for ReportLab Paragraph flowables."""
 
-    return xml_escape(csv_safe(value))
+    return xml_escape(csv_safe(value), quote=False)
 
 
 def _flatten(data: dict[str, Any]) -> tuple[list[str], list[list[str]]]:
@@ -199,15 +199,17 @@ def run_due_schedules(db: Session) -> list[dict[str, Any]]:
             **schedule["filters"], format=schedule["format"], title=schedule["name"]
         )
         payload, _content_type = generate_report(db, request)
-        out_dir = report_dir() / "generated"
+        out_dir = (report_dir() / "generated").resolve()
         out_dir.mkdir(parents=True, exist_ok=True)
         stamp = now.strftime("%Y%m%dT%H%M%SZ")
-        filename = f"{schedule['id']}-{stamp}.{request.format}"
-        (out_dir / filename).write_bytes(payload)
+        raw_id = re.sub(r"[^A-Za-z0-9_-]", "-", str(schedule["id"]))[:48] or "schedule"
+        filename = f"{raw_id}-{stamp}.{request.format}"
+        target = (out_dir / filename).resolve()
+        if target.parent != out_dir:
+            raise ValueError("generated report path escapes output directory")
+        target.write_bytes(payload)
         schedule["last_run_at"] = now.isoformat()
-        generated.append(
-            {"schedule_id": schedule["id"], "path": str(out_dir / filename)}
-        )
+        generated.append({"schedule_id": schedule["id"], "path": str(target)})
 
     path = _schedule_path()
     path.parent.mkdir(parents=True, exist_ok=True)

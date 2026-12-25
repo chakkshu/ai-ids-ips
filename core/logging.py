@@ -114,18 +114,39 @@ class CEFFormatter(logging.Formatter):
         device_vendor = "AI-IDS-IPS"
         device_product = "EnterpriseDefense"
         device_version = "1.0.0"
-        event_class_id = getattr(record, "event_type", "SECURITY_EVENT")
-        event_name = record.getMessage()
+
+        def _cef_clean_header(value: str) -> str:
+            return (
+                str(value)
+                .replace("\\", "\\\\")
+                .replace("|", "\\|")
+                .replace("\r", " ")
+                .replace("\n", " ")
+            )
+
+        def _cef_clean_ext(value: Any) -> str:
+            return (
+                str(value)
+                .replace("\\", "\\\\")
+                .replace("=", "\\=")
+                .replace("\r", " ")
+                .replace("\n", " ")
+            )
+
+        event_class_id = _cef_clean_header(
+            getattr(record, "event_type", "SECURITY_EVENT")
+        )
+        event_name = _cef_clean_header(record.getMessage())
 
         extension_pairs = [
-            f"cid={getattr(record, 'correlation_id', get_correlation_id())}",
-            f"logger={record.name}",
+            f"cid={_cef_clean_ext(getattr(record, 'correlation_id', get_correlation_id()))}",
+            f"logger={_cef_clean_ext(record.name)}",
         ]
 
         if hasattr(record, "extra_data") and isinstance(record.extra_data, dict):
             clean_data = redact_sensitive_data(record.extra_data)
             for k, v in clean_data.items():
-                extension_pairs.append(f"{k}={v}")
+                extension_pairs.append(f"{_cef_clean_ext(k)}={_cef_clean_ext(v)}")
 
         extension_str = " ".join(extension_pairs)
         return f"CEF:0|{device_vendor}|{device_product}|{device_version}|{event_class_id}|{event_name}|{cef_sev}|{extension_str}"

@@ -17,7 +17,13 @@ def _connection_count(proc: psutil.Process) -> int:
 
     try:
         return len(proc.net_connections(kind="inet"))
-    except (psutil.AccessDenied, psutil.NoSuchProcess, OSError, NotImplementedError):
+    except (
+        psutil.AccessDenied,
+        psutil.NoSuchProcess,
+        OSError,
+        NotImplementedError,
+        RuntimeError,
+    ):
         return 0
 
 

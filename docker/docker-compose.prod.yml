@@ -1,10 +1,26 @@
-version: '3.8'
+# Production Docker Compose profile (validate only via `docker compose -f docker/docker-compose.prod.yml config`).
+# Do NOT commit .env.prod or docker/certs/ids.key.
+# Note: On Windows, packet capture (sensor) runs natively with Npcap + Admin rights,
+# and real OS firewall enforcement requires a separate host-level agent.
+# Note: celery-beat is intentionally omitted because services/worker/ defines no beat schedule or tasks.
 
 services:
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.27.4-alpine
     container_name: ids_nginx_proxy
     restart: always
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/log/nginx
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     ports:
       - "80:80"
       - "443:443"
@@ -12,23 +28,43 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
     depends_on:
-      - web-api
+      web-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t -q"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
-          cpus: '1.0'
+          cpus: "1.0"
           memory: 512M
     networks:
-      - ids_net
+      - edge_net
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16.8-alpine
     container_name: ids_postgres_prod
     restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env.prod}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env.prod}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.prod}
     volumes:
       - pg_data_prod:/var/lib/postgresql/data
     healthcheck:
@@ -39,30 +75,80 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2.0'
+          cpus: "2.0"
           memory: 2048M
     networks:
-      - ids_net
+      - internal_net
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.2-alpine
     container_name: ids_redis_prod
     restart: always
-    command: redis-server --requirepass "${REDIS_PASSWORD}" --appendonly yes
+    user: "999:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "yes"
     volumes:
       - redis_data_prod:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
     deploy:
       resources:
         limits:
-          cpus: '1.0'
+          cpus: "1.0"
           memory: 1024M
     networks:
-      - ids_net
+      - internal_net
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    container_name: ids_migrate_prod
+    restart: "no"
+    user: "idsuser"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - ../.env.prod
+    environment:
+      DB_HOST: db
+      REDIS_HOST: redis
+      APP_ENV: production
+      APP_DEBUG: "False"
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    networks:
+      - internal_net
 
   web-api:
     build:
@@ -70,25 +156,47 @@ services:
       dockerfile: docker/Dockerfile.api
     container_name: ids_web_api_prod
     restart: always
+    user: "idsuser"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file:
-      - ../.env
+      - ../.env.prod
     environment:
-      - DB_HOST=db
-      - REDIS_HOST=redis
-      - APP_ENV=production
-      - APP_DEBUG=False
+      DB_HOST: db
+      REDIS_HOST: redis
+      APP_ENV: production
+      APP_DEBUG: "False"
+      AI_IDS_IN_CONTAINER: "1"
+      TRUSTED_PROXY_HOPS: "1"
+    volumes:
+      - ../ml/registry:/app/ml/registry:ro
+      - reports_prod:/app/artifacts/reports
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     deploy:
       resources:
         limits:
-          cpus: '2.0'
+          cpus: "2.0"
           memory: 2048M
     networks:
-      - ids_net
+      - edge_net
+      - internal_net
 
   detection-engine:
     build:
@@ -96,24 +204,43 @@ services:
       dockerfile: docker/Dockerfile.engine
     container_name: ids_detection_engine_prod
     restart: always
+    user: "idsuser"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: ["python", "run.py", "detection-engine"]
     env_file:
-      - ../.env
+      - ../.env.prod
     environment:
-      - DB_HOST=db
-      - REDIS_HOST=redis
+      DB_HOST: db
+      REDIS_HOST: redis
+      APP_ENV: production
+      APP_DEBUG: "False"
+    volumes:
+      - ../ml/registry:/app/ml/registry:ro
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import psutil; raise SystemExit(0)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
-          cpus: '2.0'
+          cpus: "2.0"
           memory: 2048M
     networks:
-      - ids_net
+      - internal_net
 
   prevention-engine:
     build:
@@ -121,26 +248,43 @@ services:
       dockerfile: docker/Dockerfile.engine
     container_name: ids_prevention_engine_prod
     restart: always
+    user: "idsuser"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Dry-run by default: active Linux firewall enforcement requires a separate host-level agent.
     command: ["python", "run.py", "prevention-engine"]
     env_file:
-      - ../.env
+      - ../.env.prod
     environment:
-      - DB_HOST=db
-      - REDIS_HOST=redis
-    cap_add:
-      - NET_ADMIN
+      DB_HOST: db
+      REDIS_HOST: redis
+      APP_ENV: production
+      APP_DEBUG: "False"
+      PREVENTION_MODE: dry_run
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import psutil; raise SystemExit(0)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
-          cpus: '1.0'
+          cpus: "1.0"
           memory: 512M
     networks:
-      - ids_net
+      - internal_net
 
   worker:
     build:
@@ -148,28 +292,85 @@ services:
       dockerfile: docker/Dockerfile.worker
     container_name: ids_celery_worker_prod
     restart: always
+    user: "idsuser"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file:
-      - ../.env
+      - ../.env.prod
     environment:
-      - DB_HOST=db
-      - REDIS_HOST=redis
+      DB_HOST: db
+      REDIS_HOST: redis
+      APP_ENV: production
+      APP_DEBUG: "False"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import services.worker; raise SystemExit(0)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
-          cpus: '1.0'
+          cpus: "1.0"
           memory: 1024M
     networks:
-      - ids_net
+      - internal_net
+
+  # Optional Linux-only passive capture sensor profile.
+  # On Windows, run `python run.py sensor` natively with Npcap + Administrator rights.
+  sensor:
+    profiles: ["linux-sensor"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.engine
+    container_name: ids_sensor_linux_prod
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    command: ["python", "run.py", "sensor"]
+    env_file:
+      - ../.env.prod
+    environment:
+      REDIS_HOST: 127.0.0.1
+      APP_ENV: production
+      APP_DEBUG: "False"
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
 
 volumes:
   pg_data_prod:
   redis_data_prod:
+  reports_prod:
 
 networks:
-  ids_net:
+  edge_net:
     driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true

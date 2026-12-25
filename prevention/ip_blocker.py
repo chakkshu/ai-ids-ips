@@ -233,6 +233,7 @@ def real_enforcement_enabled() -> bool:
         settings.PREVENTION_MODE == "active"
         and settings.PREVENTION_ALLOW_REAL_ENFORCEMENT
         and not settings.is_simulation_mode()
+        and not settings.PREVENTION_KILL_SWITCH
     )
 
 

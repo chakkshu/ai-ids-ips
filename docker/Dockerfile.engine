@@ -1,5 +1,5 @@
 # AI-IDS/IPS Detection & Prevention Engine Containerfile
-FROM python:3.11-slim as base
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -18,7 +18,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# Run as root or with CAP_NET_ADMIN if active firewall enforcement is needed on Linux
+RUN groupadd -r idsgroup && useradd -r -g idsgroup -s /sbin/nologin idsuser
 COPY . .
+RUN chown -R idsuser:idsgroup /app
+
+USER idsuser
 
 CMD ["python", "run.py", "detection-engine"]

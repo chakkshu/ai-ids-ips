@@ -1,5 +1,5 @@
 # AI-IDS/IPS Web API & Dashboard Containerfile
-FROM python:3.11-slim as base
+FROM python:3.12-slim AS base
 
 # Security & environment settings
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -32,6 +32,6 @@ USER idsuser
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:5000/api/v1/health/live || exit 1
+    CMD curl -f http://127.0.0.1:5000/healthz || exit 1
 
 CMD ["python", "run.py", "web-api"]
