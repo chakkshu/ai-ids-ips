@@ -1,5 +1,7 @@
 # Phase 3 ML Pipeline — Design and Operations
 
+> **Post-Phase-4 Status Update:** The active model in `ml/registry/active.json` is now **`cicids-80k-no-port`** (77 features, **`Destination Port` excluded** to reduce lab port bias), trained on real CICIDS2017 data (80k/class cap). `cicids-80k-full` (78 features) remains staged. See [phase4-report.md](phase4-report.md). The body below preserves the original Phase 3 design documentation.
+
 This document describes the code-only Phase 3 ML pipeline. **No model has been
 trained or evaluated on real CICIDS2017 data in this phase.** Only the synthetic
 test fixture under `tests/fixtures/ml/` has been used, and its artifacts live in

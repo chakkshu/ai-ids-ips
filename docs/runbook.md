@@ -47,9 +47,9 @@ Verify the tamper-evident audit ledger anytime:
 ### Forgotten `admin` password on the local dev SQLite DB
 Option A — Reset **only** `admin`'s password (keeps other users/data) using the app's Argon2id helper:
 ```powershell
-.\.venv\Scripts\python.exe -c "from core.db import get_db_session; from core.models.user import User; from core.security import hash_password, revoke_all_user_sessions; s=get_db_session(); u=s.query(User).filter_by(username='admin').one(); u.password_hash=hash_password('ChangeMeOnFirstLogin123!'); u.must_change_password=True; u.locked_until=None; u.failed_login_attempts=0; revoke_all_user_sessions(u.id, 'admin_reset', s); s.commit(); s.close(); print('Reset ok')"
+.\.venv\Scripts\python.exe -c "from core.db import get_db_session; from core.models.user import User; from core.security import hash_password, revoke_all_user_sessions; s_ctx=get_db_session(); s=s_ctx.__enter__(); u=s.query(User).filter_by(username='admin').one(); u.password_hash=hash_password('ChangeMeOnFirstLogin123!'); u.must_change_password=True; u.locked_until=None; u.failed_login_attempts=0; revoke_all_user_sessions(u.id, s, 'admin_reset'); s_ctx.__exit__(None, None, None); print('Reset ok')"
 ```
-*(Command shape based on `core.security` — verify exact `revoke_all_user_sessions` signature before running if altered; **UNVERIFIED** verbatim in this phase.)*
+*(Syntax verified against `core/security.py:revoke_all_user_sessions(user_id, db_session, reason)`; execution against the live dev DB was NOT run so it remains **UNVERIFIED** end-to-end.)*
 
 Option B — Rebuild the dev SQLite DB cleanly (wipes all dev users, detections, and 2FA enrollments):
 ```powershell

@@ -1,5 +1,7 @@
 # Phase 2 — Security Hardening (Revised Report)
 
+> **Historical snapshot:** Captures state at the end of Phase 2 (before committing/starting Phases 3–9). Current state is on `master` (see [phase8-report.md](phase8-report.md)).
+
 **Status:** Complete for review. Phase 3 has not been started.
 **Scope:** Authentication, TOTP, server-side sessions, RBAC, user management, UI hardening, and tests, applied on top of the existing Phase 1/2 scaffold.
 **Branch:** `master` (all changes uncommitted).

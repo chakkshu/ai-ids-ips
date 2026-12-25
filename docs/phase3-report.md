@@ -1,5 +1,7 @@
 # Phase 3 — ML Pipeline & Model Registry (Verification Report)
 
+> **Historical snapshot:** Captures state at the end of Phase 3 (before CICIDS2017 training in Phase 4). Current active model is `cicids-80k-no-port` (see [phase4-report.md](phase4-report.md) and [phase8-report.md](phase8-report.md)).
+
 **Status:** Code complete, committed, and verified locally. No real-data training or evaluation was performed.
 **Branch:** `phase-3-ml`
 **Commits:** `d2f6cd2` (Phase 1) → `8eb43cc` (Phase 2, on `master`) → `505f560` (Phase 3) → verification-report commit.

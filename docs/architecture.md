@@ -22,7 +22,7 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
  |                             +-----------------------------------+                                |
  |                             |           sensor service          |                                |
  |                             |  (Bidirectional Flow Assembler    |                                |
- |                             |   + 80+ CICFlowMeter Features)    |                                |
+ |                             |   + 77-feature approx. mapper)    |                                |
  |                             +-----------------+-----------------+                                |
  +-----------------------------------------------|--------------------------------------------------+
                                                  |
@@ -40,9 +40,9 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
  |               DETECTION LAYER                  |    |              REALTIME GATEWAY              |
  |                                                |    |                                            |
  |  +------------------------------------------+  |    |  +--------------------------------------+  |
- |  |         detection-engine service         |  |    |  |        realtime service              |  |
+ |  |         detection-engine service         |  |    |  |   web-api Socket.IO (port :5000)     |  |
  |  |  - Multiclass Random Forest (15 classes) |  |    |  |  (Flask-SocketIO / WebSocket Hub)   |  |
- |  |  - Isolation Forest (Anomaly/Zero-Day)   |  |    |  +-------------------+------------------+  |
+ |  |  - Isolation Forest (Anomaly/Zero-Day)   |  |    |  |  (Flask-SocketIO / polling fallback) |  |
  |  |  - Top feature contribution extractor    |  |    +----------------------|---------------------+
  |  +--------------------+---------------------+  |                           |
  +-----------------------|------------------------+                           | Live Push
@@ -75,14 +75,14 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
  |                       v                        |                           |
  |  +------------------------------------------+  |                           |
  |  |          PostgreSQL 16 Database          |  |                           |
- |  |  - Monthly Partitioned Flows             |  |    +----------------------+---------------------+
+ |  |  - Flows (partitioning planned)          |  |    +----------------------+---------------------+
  |  |  - Detections & Alerts Tables            |  |    |                 WEB API                    |
  |  |  - AES-256-GCM Envelope Encryption       |  |    |                                            |
  |  |  - Tamper-Evident SHA-256 Audit Log      |◄─┼────┤  +--------------------------------------+  |
  |  +------------------------------------------+  |    |  |           web-api service            |  |
  +------------------------------------------------+    |  |  - Flask Application Factory         |  |
                                                        |  |  - REST Endpoints (/api/v1)          |  |
-                                                       |  |  - OpenAPI / Swagger Docs            |  |
+                                                       |  |  - Static API Docs (docs/api.md)     |  |
                                                        |  |  - Role-Based Access Control (RBAC)  |  |
                                                        |  |  - Argon2id + TOTP 2FA Authentication|  |
                                                        |  +--------------------------------------+  |
@@ -102,7 +102,7 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
   - Content Security Policy (CSP), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
   - Rate limiting via `Flask-Limiter` with Redis backend.
   - CSRF protection via `Flask-WTF`.
-- **API Specification**: RESTful endpoints under `/api/v1` accompanied by interactive Swagger/OpenAPI documentation.
+- **API Specification**: RESTful endpoints under `/api/v1` documented in [docs/api.md](api.md) *(interactive Swagger/OpenAPI is not implemented in v1.0)*.
 - **Role-Based Access Control (RBAC)**:
   - `Admin`: Full configuration, policy modification, manual firewall rule management, model rollback/promotion, user lifecycle.
   - `Analyst`: View traffic, analyze detections, resolve/escalate alerts, provide ground-truth feedback, view threat intelligence.
@@ -113,8 +113,8 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
 - **Flow Assembly**:
   - Bidirectional flow aggregation keyed by 5-tuple `(src_ip, src_port, dst_ip, dst_port, protocol)`.
   - Flow termination logic driven by TCP FIN/RST flags and configurable timeouts (Activity timeout: 120s, Idle timeout: 30s).
-- **CICFlowMeter Feature Extraction**:
-  - Extracts 80+ standard features matching the CICIDS2017 feature specification (duration, packet counts, length statistics, flow bytes/sec, flow packets/sec, inter-arrival times (IAT), TCP flags, window sizes, active/idle periods).
+- **CICFlowMeter Feature Approximation**:
+  - Best-effort header-derived mapping to the active 77-feature `cicids-80k-no-port` contract (not CICFlowMeter; see [docs/phase5-feature-coverage.md](phase5-feature-coverage.md)).
 - **Queue Publishing**: Serializes completed flow vectors into JSON and pushes to Redis Stream `raw-flows`.
 - **Host Execution Support**: On Windows, packet sniffing within containerized network namespaces requires privileged host access or raw Npcap binding. The sensor is designed to run either in Docker (Linux `network_mode: host`) or natively on Windows as a standalone agent connecting to the Redis broker.
 
@@ -130,7 +130,7 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
 - **Policy Engine**:
   - Configurable policy mapping (confidence thresholds, minimum repeated attack detections within a sliding time window, severity assignment).
   - Mode of Operation: **Dry-Run Mode (Default)** vs. **Active Enforcement Mode**.
-  - Escalation Strategy: Temporary blocks with progressive backoff (e.g., Level 1 = 5 minutes, Level 2 = 30 minutes, Level 3 = 24 hours, Level 4 = Permanent).
+  - Escalation Strategy: Temporary blocks with progressive backoff (default ladder: 15, 60, 240, 1440 minutes; configurable in `PolicySettings`).
   - Approval Workflow: Optional "Human-in-the-Loop" requirement where blocks enter a `Pending Approval` queue for SOC Analysts/Admins.
 - **Firewall Adapters**:
   - Platform abstraction (`FirewallAdapter` base class).
@@ -141,16 +141,17 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
   - Prevents accidental denial of service of legitimate infrastructure.
   - Guaranteed immunity for: Loopback (`127.0.0.0/8`, `::1`), default gateways, local DNS resolvers, server own interfaces, and admin-defined CIDR blocks.
 
-#### 2.5 `worker` Service (Celery + Redis)
-- **Asynchronous Processing Tasks**:
+#### 2.5 `worker` Service (Celery Placeholder)
+- **Current state:** `services/worker/__init__.py` defines the Celery app object only; **no tasks or beat schedule are registered yet**. Threat-intel enrichment, alert notifications, and audit logging currently run inline or in lightweight daemon threads inside `prevention-engine` / `web-api`.
+- **Planned future tasks**:
   - **Threat Intelligence**: Enriches malicious IP profiles with GeoIP location, reverse DNS, and rate-limited queries to external APIs (AbuseIPDB, VirusTotal) with persistent caching.
   - **Alert Management**: Deduplicates repeated triggers using sliding window hash keys to prevent alert fatigue.
   - **Notification Dispatch**: Sends high-severity alert notifications via SMTP (Email) and webhooks (Slack/Microsoft Teams compatible payload).
   - **Audit Ledger Chaining**: Appends cryptographically verified entries to the tamper-evident audit ledger.
   - **ML Model Lifecycle & Drift**: Schedules daily drift detection audits (Kolmogorov-Smirnov statistical tests and Population Stability Index against baseline distributions) and stages retraining jobs.
 
-#### 2.6 `realtime` Gateway
-- **Real-Time Communication**: Flask-SocketIO (or gevent/eventlet engine) subscribing to Redis PubSub.
+#### 2.6 `realtime` Gateway (Embedded in `web-api`)
+- **Implementation:** Flask-SocketIO runs inside the `web-api` process on port `:5000` (with a 5-second HTTP polling fallback to `/api/v1/stats/dashboard`). There is no separate `:5001` realtime container in v1.0.
 - **Broadcast Topics**:
   - `metrics:stats`: Ingestion rate, flows/second, drop rate, CPU/memory telemetry.
   - `detections:live`: Near real-time alert feed for the analyst console.
@@ -171,7 +172,7 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
    |      |                                                                                   |
    |      +-------- 1 --- * [ analyst_feedback ]                                              |
    |                                                                                          |
-   |   [ network_flows ] (Monthly Range Partitioned)                                          |
+   |   [ network_flows ] (partitioning planned — see future-work.md)                            |
    |      |                                                                                   |
    |      +-------- 1 --- 1 [ detections ]                                                    |
    |                             |                                                            |
@@ -184,8 +185,8 @@ The system is strictly defensive and adheres to defense-in-depth, zero-trust net
    +------------------------------------------------------------------------------------------+
 ```
 
-#### 3.1 High-Volume Table Partitioning
-The `network_flows` and `detections` tables store continuous telemetry. To maintain indexing efficiency and support streamlined historical retention:
+#### 3.1 High-Volume Table Partitioning *(Planned — Not Yet Implemented)*
+The `network_flows` and `detections` tables are currently standard unpartitioned tables in Alembic migrations `0001`–`0004`. Planned future enhancement:
 - Range partitioning by `timestamp` column on a monthly boundary (`network_flows_y2026m11`, etc.).
 - Automated maintenance worker creates future partitions and detaches/archives partitions past retention policy limits (default: 90 days).
 
@@ -224,11 +225,11 @@ $$\text{EntryHash}_n = \text{HMAC-SHA256}\Big(\text{Secret}, \ \text{EntryHash}_
              +──────┬─────────────┬──────+
                     │             │
        Proxy HTTP   │             │ WebSocket Upgrade
-       :5000        │             │ :5001
+       :5000        │             │ :5000 (/socket.io/)
                     ▼             ▼
-             +──────────────+   +──────────────────+
-             │   web-api    │   │ realtime service │
-             +──────┬───────+   +────────┬─────────+
+             +──────────────────────────+
+             │   web-api + Socket.IO    │
+             +────────────┬─────────────+
                     │                    │
                     +──────────┬─────────+
                                │

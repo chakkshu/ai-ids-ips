@@ -1,5 +1,7 @@
 # Phase 5 report — sensor, flow meter, replay, and detection engine
 
+> **Historical snapshot:** Captures state at the end of Phase 5 (before prevention implementation in Phase 6 and dashboard in Phase 7).
+
 Branch: `phase-5-pipeline` (created from `master` at `af56321`).
 Active model: `cicids-80k-no-port`, 77 features, no `Destination Port`.
 No training was run and the active model pointer/artifacts were not changed.

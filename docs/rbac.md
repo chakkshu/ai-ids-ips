@@ -152,3 +152,28 @@ Templates use the `can()` helper injected by the application factory:
 
 Hiding a control is not authorization. The server independently checks the
 permission before performing any operation.
+
+## Phase 7 Pages, API & Observability Routes
+
+For full request/response schemas, see [docs/api.md](api.md).
+
+| Route | Method | Required permission | Unauth. | Viewer | Analyst | Admin |
+|-------|--------|---------------------|:-------:|:------:|:-------:|:-----:|
+| `/live-traffic`, `/detections`, `/detections/<id>`, `/attack-history`, `/models`, `/models/<version>`, `/system-health`, `/reports` | GET | `dashboard:view` | 401 | 200 | 200 | 200 |
+| `/alerts` | GET | `alerts:view` | 401 | 200 | 200 | 200 |
+| `/blocked-ips`, `/whitelist`, `/policy` | GET | `prevention:view` | 401 | 200 | 200 | 200 |
+| `/approvals` | GET | `prevention:manage` | 401 | 403 | 403 | 200 |
+| `/threat-intel`, `/threat-intel/<ip>` | GET | `threat-intel:view` | 401 | 200 | 200 | 200 |
+| `/processes`, `/settings`, `/audit/export` | GET | `users:manage` | 401 | 403 | 403 | 200 |
+| `/api/v1/models`, `/api/v1/models/<version>` | GET | `dashboard:view` | 401 | 200 | 200 | 200 |
+| `/api/v1/models/<version>/promote`, `/api/v1/models/rollback` | POST | `models:manage` | 401 | 403 | 403 | 200* |
+| `/api/v1/reports/generate` | POST | `dashboard:view` | 401 | 200 | 200 | 200 |
+| `/api/v1/reports/schedules` | GET / POST | `dashboard:view` / `users:manage` | 401 | 200 / 403 | 200 / 403 | 200 / 201 |
+| `/api/v1/stats/*` | GET | `dashboard:view` | 401 | 200 | 200 | 200 |
+| `/api/v1/system/health` | GET | `dashboard:view` | 401 | 200 | 200 | 200 |
+| `/api/v1/system/processes` | GET | `users:manage` | 401 | 403 | 403 | 200 |
+| `/api/v1/system/settings` | PUT | `users:manage` | 401 | 403 | 403 | 200 |
+| `/healthz`, `/readyz` | GET | public | 200/503 | 200/503 | 200/503 | 200/503 |
+| `/metrics` | GET | Admin (RFC1918/loopback) or `X-Metrics-Token` | 403 | 403 | 403 | 200 |
+
+`*` Model promote/rollback endpoints also require `{"confirm": true}` in the JSON body; otherwise they return `400`.
