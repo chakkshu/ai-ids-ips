@@ -18,6 +18,12 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _big_integer() -> sa.types.TypeEngine:
+    """Use a variant that remains an INTEGER primary key on SQLite."""
+
+    return sa.BigInteger().with_variant(sa.Integer, "sqlite")
+
+
 def upgrade() -> None:
     # 1. Users Table
     op.create_table(
@@ -115,7 +121,7 @@ def upgrade() -> None:
     # 5. Network Flows Table
     op.create_table(
         "network_flows",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
+        sa.Column("id", _big_integer(), autoincrement=True, nullable=False),
         sa.Column("timestamp", sa.DateTime(timezone=True), nullable=False),
         sa.Column("flow_id", sa.String(length=128), nullable=False),
         sa.Column("src_ip", sa.String(length=45), nullable=False),
@@ -153,8 +159,8 @@ def upgrade() -> None:
     # 6. Detections Table
     op.create_table(
         "detections",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
-        sa.Column("flow_id", sa.BigInteger(), nullable=False),
+        sa.Column("id", _big_integer(), autoincrement=True, nullable=False),
+        sa.Column("flow_id", _big_integer(), nullable=False),
         sa.Column("timestamp", sa.DateTime(timezone=True), nullable=False),
         sa.Column("predicted_label", sa.String(length=64), nullable=False),
         sa.Column("is_malicious", sa.Boolean(), nullable=False, default=False),
@@ -184,8 +190,8 @@ def upgrade() -> None:
     # 7. Alerts Table
     op.create_table(
         "alerts",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
-        sa.Column("detection_id", sa.BigInteger(), nullable=False),
+        sa.Column("id", _big_integer(), autoincrement=True, nullable=False),
+        sa.Column("detection_id", _big_integer(), nullable=False),
         sa.Column("dedup_key", sa.String(length=64), nullable=False),
         sa.Column("occurrence_count", sa.Integer(), nullable=False, default=1),
         sa.Column("title", sa.String(length=128), nullable=False),
@@ -355,8 +361,8 @@ def upgrade() -> None:
     # 12. Analyst Feedback Table
     op.create_table(
         "analyst_feedback",
-        sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
-        sa.Column("detection_id", sa.BigInteger(), nullable=False),
+        sa.Column("id", _big_integer(), autoincrement=True, nullable=False),
+        sa.Column("detection_id", _big_integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=True),
         sa.Column("is_false_positive", sa.Boolean(), nullable=False),
         sa.Column("verified_label", sa.String(length=64), nullable=False),
