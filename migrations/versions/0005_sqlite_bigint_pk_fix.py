@@ -65,9 +65,9 @@ def _rewrite_sqlite_columns(
     # SQLite rejects DROP TABLE on parent tables while foreign_keys=ON.
     bind.execute(sa.text("PRAGMA foreign_keys=OFF"))
     try:
-        for table_name, columns in tables_to_update:
+        for table_name, cols_to_alter in tables_to_update:
             with op.batch_alter_table(table_name, recreate="always") as batch_op:
-                for col_name, is_pk in columns:
+                for col_name, is_pk in cols_to_alter:
                     batch_op.alter_column(
                         col_name,
                         existing_type=existing_type,

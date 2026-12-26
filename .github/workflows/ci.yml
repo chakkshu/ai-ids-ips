@@ -49,6 +49,7 @@ jobs:
       - name: Dependency Vulnerability Audit (pip-audit)
         # CVE-2026-137940 (pillow 13.0.0) has no fix listed and is documented
         # as an accepted risk in docs/threat_model.md.
+        # Accepted: 2026-12-25 | Review by: 2027-03-25 (or upon patched Pillow release).
         run: pip-audit --ignore-vuln CVE-2026-137940
 
       - name: Validate Production Docker Compose Config
