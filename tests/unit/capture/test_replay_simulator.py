@@ -1,7 +1,7 @@
 """Unit tests for the held-out replay simulator.
 
-The dataset is a tiny temporary joblib bundle; the active model registry is the
-real one on disk and is only read through ``saved_active_feature_names()``.
+Both the dataset and the active feature contract come from tiny sealed synthetic
+fixtures, so these tests run on every machine without the trained artifacts.
 """
 
 from __future__ import annotations

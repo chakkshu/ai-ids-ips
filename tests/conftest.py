@@ -11,6 +11,7 @@ behaviour is exercised separately through Alembic and the docker-compose stack.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tempfile
@@ -59,10 +60,17 @@ os.environ["RECOVERY_CODE_COUNT"] = "10"
 
 # Imported only after the environment is in place.
 import core.models  # noqa: F401  (registers all ORM tables)
+from capture import replay_simulator
+from core.config import settings
 from core.db import Base, ScopedSession, engine, get_db_session
 from core.models.user import User, UserRole
 from core.security import hash_password, record_password_history
 from services.web_api import create_app, limiter
+from tests.fixtures.synthetic_registry import (
+    TEST_MODEL_VERSION,
+    build_synthetic_active_model,
+    build_synthetic_replay_bundle,
+)
 
 DEFAULT_PASSWORD = "ValidPassw0rd!2026"
 SECOND_PASSWORD = "An0ther-Str0ng-Passphrase!"
@@ -120,6 +128,55 @@ def db_session():
         session.rollback()
         session.close()
         ScopedSession.remove()
+
+
+# ---------------------------------------------------------------------------
+# Sealed synthetic model registry and replay dataset
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def synthetic_model_registry(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a temp registry root with a tiny sealed 77-feature active model."""
+
+    root = tmp_path_factory.mktemp("synthetic-registry")
+    work_dir = tmp_path_factory.mktemp("synthetic-model-work")
+    return build_synthetic_active_model(root, work_dir)
+
+
+@pytest.fixture(scope="session")
+def synthetic_replay_dataset(
+    tmp_path_factory: pytest.TempPathFactory, synthetic_model_registry: Path
+) -> Path:
+    """Build a tiny held-out dataset bundle matching the active feature contract."""
+
+    contract = json.loads(
+        (
+            synthetic_model_registry / "active" / TEST_MODEL_VERSION / "features.json"
+        ).read_text(encoding="utf-8")
+    )
+    root = tmp_path_factory.mktemp("synthetic-replay")
+    return build_synthetic_replay_bundle(
+        root, [str(name) for name in contract["features"]]
+    )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolated_model_registry(
+    synthetic_model_registry: Path, synthetic_replay_dataset: Path
+):
+    """Point all tests at the synthetic registry and replay bundle.
+
+    Session scope ensures module-scoped fixtures see the same registry root as
+    function-scoped tests. Tests needing another root or dataset may override
+    these attributes with their own function-scoped monkeypatch.
+    """
+
+    patcher = pytest.MonkeyPatch()
+    patcher.setattr(settings, "ML_MODEL_REGISTRY_PATH", str(synthetic_model_registry))
+    patcher.setattr(replay_simulator, "DEFAULT_DATASET_DIR", synthetic_replay_dataset)
+    yield
+    patcher.undo()
 
 
 # ---------------------------------------------------------------------------

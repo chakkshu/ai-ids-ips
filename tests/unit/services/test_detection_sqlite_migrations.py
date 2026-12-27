@@ -215,9 +215,9 @@ def test_every_single_pk_table_has_sqlite_integer_pk(
         for table in tables:
             info = conn.execute(f'PRAGMA table_info("{table}")').fetchall()
             pk_cols = [row for row in info if row[5] > 0]
-            assert len(pk_cols) == 1, (
-                f"Expected single PK on {table}, found {[c[1] for c in pk_cols]}"
-            )
+            assert (
+                len(pk_cols) == 1
+            ), f"Expected single PK on {table}, found {[c[1] for c in pk_cols]}"
             _cid, col_name, col_type, _notnull, _default, _pk = pk_cols[0]
             assert col_type.upper() == "INTEGER", (
                 f"{table}.{col_name} has SQLite PK type {col_type!r}; "
@@ -243,8 +243,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
         conn.execute("DROP TABLE IF EXISTS alerts")
         conn.execute("DROP TABLE IF EXISTS detections")
         conn.execute("DROP TABLE IF EXISTS network_flows")
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE network_flows (
                 id BIGINT NOT NULL,
                 timestamp DATETIME NOT NULL,
@@ -269,8 +268,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
                 key_version VARCHAR(16),
                 PRIMARY KEY (id)
             )
-            """
-        )
+            """)
         conn.execute(
             "CREATE INDEX ix_network_flows_timestamp ON network_flows (timestamp)"
         )
@@ -286,8 +284,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
         conn.execute(
             "CREATE INDEX ix_flows_dst_port_time ON network_flows (dst_port, timestamp)"
         )
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE detections (
                 id BIGINT NOT NULL,
                 flow_id BIGINT NOT NULL,
@@ -304,8 +301,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
                 FOREIGN KEY(flow_id) REFERENCES network_flows (id) ON DELETE CASCADE,
                 UNIQUE (flow_id)
             )
-            """
-        )
+            """)
         conn.execute("CREATE INDEX ix_detections_timestamp ON detections (timestamp)")
         conn.execute(
             "CREATE INDEX ix_detections_predicted_label ON detections (predicted_label)"
@@ -322,8 +318,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
         conn.execute(
             "CREATE INDEX ix_detections_label_conf ON detections (predicted_label, confidence_score)"
         )
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE alerts (
                 id BIGINT NOT NULL,
                 detection_id BIGINT NOT NULL,
@@ -349,8 +344,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
                 FOREIGN KEY(detection_id) REFERENCES detections (id) ON DELETE CASCADE,
                 FOREIGN KEY(assigned_user_id) REFERENCES users (id) ON DELETE SET NULL
             )
-            """
-        )
+            """)
         conn.execute("CREATE INDEX ix_alerts_detection_id ON alerts (detection_id)")
         conn.execute("CREATE INDEX ix_alerts_dedup_key ON alerts (dedup_key)")
         conn.execute("CREATE INDEX ix_alerts_severity ON alerts (severity)")
@@ -366,8 +360,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
             "CREATE INDEX ix_alerts_status_sev_time ON alerts (status, severity, created_at)"
         )
         conn.execute("CREATE INDEX ix_alerts_src_time ON alerts (src_ip, created_at)")
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE analyst_feedback (
                 id BIGINT NOT NULL,
                 detection_id BIGINT NOT NULL,
@@ -381,8 +374,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
                 FOREIGN KEY(detection_id) REFERENCES detections (id) ON DELETE CASCADE,
                 FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
             )
-            """
-        )
+            """)
         conn.execute(
             "CREATE INDEX ix_analyst_feedback_detection_id ON analyst_feedback (detection_id)"
         )
@@ -390,8 +382,7 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
             "CREATE INDEX ix_analyst_feedback_user_id ON analyst_feedback (user_id)"
         )
         # Seed a row with explicit ID to verify data preservation across migration.
-        conn.execute(
-            """
+        conn.execute("""
             INSERT INTO network_flows (
                 id, timestamp, flow_id, src_ip, src_port, dst_ip, dst_port, protocol,
                 duration, total_fwd_packets, total_bwd_packets, total_fwd_bytes,
@@ -400,18 +391,15 @@ def test_migration_0005_repairs_legacy_bigint_sqlite_and_downgrades(
                 42, '2026-12-26 10:00:00', 'legacy-flow-42', '10.0.0.5', 1234,
                 '10.0.0.6', 80, 'TCP', 1.0, 1, 1, 64, 64, 128.0, 2.0, '{}'
             )
-            """
-        )
-        conn.execute(
-            """
+            """)
+        conn.execute("""
             INSERT INTO detections (
                 id, flow_id, timestamp, predicted_label, is_malicious, confidence_score,
                 is_anomaly, anomaly_score, model_version, inference_latency_ms
             ) VALUES (
                 77, 42, '2026-12-26 10:00:00', 'BENIGN', 0, 0.99, 0, 0.01, 'v0', 0.5
             )
-            """
-        )
+            """)
         conn.commit()
     finally:
         conn.close()

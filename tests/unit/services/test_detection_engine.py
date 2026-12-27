@@ -1,4 +1,4 @@
-"""End-to-end Phase 5 detection tests with the real active model and fakeredis."""
+"""End-to-end Phase 5 detection tests with a sealed synthetic model and fakeredis."""
 
 from __future__ import annotations
 

@@ -1,15 +1,13 @@
 """Unit tests for the passive bidirectional flow meter.
 
-Packets are built locally with Scapy; no capture socket, Redis, or model
+Packets are built locally with Scapy; no capture socket, Redis, or real model
 artifact is used. The feature-order assertions pin the meter to the saved
-active model contract in ``ml/registry/active``.
+active model contract from the configured registry.
 """
 
 from __future__ import annotations
 
-import json
 import math
-from pathlib import Path
 
 import pytest
 from scapy.layers.inet import IP, TCP, UDP
@@ -17,16 +15,7 @@ from scapy.layers.l2 import Ether
 from scapy.packet import Packet, Raw
 
 from capture.flow_meter import FEATURE_NAMES, BidirectionalFlowMeter, FlowRecord
-
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_SAVED_FEATURES = (
-    _REPO_ROOT / "ml" / "registry" / "active" / "cicids-80k-no-port" / "features.json"
-)
-
-
-def _saved_feature_names() -> list[str]:
-    contract = json.loads(_SAVED_FEATURES.read_text(encoding="utf-8"))
-    return [str(name) for name in contract["features"]]
+from capture.replay_simulator import saved_active_feature_names
 
 
 def _tcp(
@@ -189,7 +178,7 @@ def test_idle_timeout_emits_completed_record_with_reason() -> None:
 
 
 def test_feature_order_parity_with_saved_active_model() -> None:
-    saved = _saved_feature_names()
+    saved = saved_active_feature_names()
     assert len(saved) == 77
     assert "Destination Port" not in saved
 
