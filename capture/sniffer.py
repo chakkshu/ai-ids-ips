@@ -8,6 +8,7 @@ raw socket access is needed to open the interface.
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -23,7 +24,7 @@ PacketHandler = Callable[[Packet], None]
 def is_admin() -> bool:
     """Return True when the process has Administrator/root privileges."""
 
-    if os.name == "nt":
+    if sys.platform == "win32":
         try:
             import ctypes
 

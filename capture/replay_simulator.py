@@ -64,10 +64,11 @@ def saved_active_feature_names() -> list[str]:
     return names
 
 
-def read_test_indices(dataset_dir: Path | str = DEFAULT_DATASET_DIR) -> list[int]:
+def read_test_indices(dataset_dir: Path | str | None = None) -> list[int]:
     """Return only the held-out TEST indices, rejecting split overlap."""
 
-    path = Path(dataset_dir) / "split_indices.json"
+    root = Path(DEFAULT_DATASET_DIR if dataset_dir is None else dataset_dir)
+    path = root / "split_indices.json"
     splits = json.loads(path.read_text(encoding="utf-8"))
     test = [int(index) for index in splits["test"]]
     train = {int(index) for index in splits["train"]}
@@ -78,7 +79,7 @@ def read_test_indices(dataset_dir: Path | str = DEFAULT_DATASET_DIR) -> list[int
 
 
 def load_test_rows(
-    dataset_dir: Path | str = DEFAULT_DATASET_DIR,
+    dataset_dir: Path | str | None = None,
     *,
     limit: int | None = None,
 ) -> Iterator[ReplayRow]:
@@ -87,11 +88,12 @@ def load_test_rows(
     if limit is not None and limit <= 0:
         raise ValueError("limit must be positive or None")
 
+    root = Path(DEFAULT_DATASET_DIR if dataset_dir is None else dataset_dir)
     feature_names = saved_active_feature_names()
-    indices = read_test_indices(dataset_dir)
+    indices = read_test_indices(root)
     if limit is not None:
         indices = indices[:limit]
-    bundle = joblib.load(Path(dataset_dir) / "dataset.joblib")
+    bundle = joblib.load(root / "dataset.joblib")
     features = bundle["features"]
     labels = bundle["labels"]
     for name in feature_names:
@@ -136,7 +138,7 @@ def run_simulator(
     speed: float = 10.0,
     loop: bool = False,
     publisher: Any | None = None,
-    dataset_dir: Path | str = DEFAULT_DATASET_DIR,
+    dataset_dir: Path | str | None = None,
     limit: int | None = None,
     stop_event: threading.Event | None = None,
 ) -> int:

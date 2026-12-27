@@ -6,6 +6,7 @@ counter bookkeeping are exercised.
 
 from __future__ import annotations
 
+import ctypes
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -35,6 +36,51 @@ def test_require_admin_enforces_privileges(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(sniffer, "is_admin", lambda: True)
     sniffer.require_admin()
+
+
+@pytest.mark.parametrize("platform", ["win32", "linux"])
+def test_is_admin_windows_and_posix_branches(
+    monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    """Exercise both privilege checks with mocks, including admin refusal."""
+
+    is_privileged = False
+    monkeypatch.setattr(sniffer, "sys", SimpleNamespace(platform=platform))
+
+    def _forbidden() -> int:
+        raise AssertionError("the other platform's privilege check must not run")
+
+    if platform == "win32":
+        fake_windll = SimpleNamespace(
+            shell32=SimpleNamespace(IsUserAnAdmin=lambda: int(is_privileged))
+        )
+        monkeypatch.setattr(ctypes, "windll", fake_windll, raising=False)
+        monkeypatch.setattr(sniffer, "os", SimpleNamespace(geteuid=_forbidden))
+    else:
+        monkeypatch.setattr(
+            sniffer,
+            "os",
+            SimpleNamespace(geteuid=lambda: 0 if is_privileged else 1000),
+        )
+        monkeypatch.setattr(ctypes, "windll", _forbidden, raising=False)
+
+    assert sniffer.is_admin() is False
+    with pytest.raises(PermissionError, match="Administrator/root privileges"):
+        sniffer.require_admin()
+
+    is_privileged = True
+    assert sniffer.is_admin() is True
+    sniffer.require_admin()
+
+
+def test_is_admin_returns_false_when_windll_check_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing or failing Windows shell API must not grant capture access."""
+
+    monkeypatch.setattr(sniffer, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.delattr(ctypes, "windll", raising=False)
+    assert sniffer.is_admin() is False
 
 
 def test_select_interface_preferred_skips_scapy_discovery(
